@@ -14,7 +14,16 @@ playwright install chromium
 copy .env.example .env                       # sửa đường dẫn
 copy config\settings.example.yaml config\settings.yaml
 ```
-Hồ sơ Chrome của tool: lần đầu chạy lệnh đăng nhập (sẽ có), đăng nhập cả 2 cửa hàng Sapo.
+Biến trong `.env`:
+- `GOOGLE_SERVICE_ACCOUNT_FILE` – đường dẫn file JSON service account
+- `SAPO_CHROME_PROFILE_DIR` – thư mục hồ sơ trình duyệt của tool (mặc định `chrome-profile/`)
+- `SAPO_DB_PATH` – file SQLite (mặc định `data/app.db`)
+
+Đăng nhập Sapo cho tool (lần đầu và mỗi khi hết phiên):
+```powershell
+python -m sapo_tool.sapo_client --login   # đăng nhập cả 2 cửa hàng trong cửa sổ mở ra
+python -m sapo_tool.sapo_client --ping    # kiểm tra
+```
 
 ## Làm việc với Claude Code
 ```powershell

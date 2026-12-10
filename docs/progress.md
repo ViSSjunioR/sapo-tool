@@ -1,11 +1,16 @@
 # Tiến độ
 
 ## Việc tiếp theo
-Kế hoạch tool 1 (decisions #11–#16). Bước 1–3 xong (55 test):
+Kế hoạch tool 1 (decisions #11–#16). Bước 1–4 xong code (78 test); bước 4 chờ chạy thật:
 1. ~~`config`, `models`, `money`, `timeutil`~~
 2. ~~`linker` + `validator`~~
 3. ~~`db`/`repo` (chạy lại không nhân đôi, không đụng hàng chờ đã khóa)~~
-4. `sapo_client --ping` → `source_orders` tải tăng dần → `sheets.read_statement`.
+4. Code xong `sapo_client` (--login/--ping), `source_orders`, `sheets`. Chờ người dùng:
+   `--login` → `--ping` → `python -m sapo_tool.source_orders --date 2026-12-08
+   --save-fixture tests/fixtures/source_orders_2026-12-08.json` (kiểm tra cấu trúc đơn thật,
+   thay đơn mẫu tự tạo trong test) → `python -m sapo_tool.sheets --date 2026-12-08`.
+   Chưa kiểm chứng: `context.request` có đủ để gọi API (nếu không, chuyển sang
+   `page.evaluate(fetch)`); prepayment có trường trạng thái (hủy/hoàn) cần loại không.
 5. `catalog` (giá bán lẻ + tồn vanlieu165) + `mapping.lookup`.
 6. `tool1_prepare.prepare(date)` + CLI `--dry-run`; thử ngày 2026-12-08.
 7. Backend `POST /api/fetch` + màn chính (Tải dữ liệu → bảng chọn dòng → Tạo đơn).
@@ -44,5 +49,8 @@ Kế hoạch tool 1 (decisions #11–#16). Bước 1–3 xong (55 test):
 - 2026-12-10: chốt quy trình 2 tool + người duyệt, giao diện React, cấu trúc repo.
 - 2026-12-10: code bước 1–3 tool 1: config, money, timeutil, models, linker, validator,
   db, repo + test. `.env.example` bị chặn đọc → biến môi trường làm ở bước 4.
+- 2026-12-10: code bước 4: sapo_client, source_orders, sheets, env (.env:
+  SAPO_CHROME_PROFILE_DIR, GOOGLE_SERVICE_ACCOUNT_FILE, SAPO_DB_PATH). `--ping` chưa đăng
+  nhập → báo hết phiên đúng.
 - 2026-12-10: chốt chi tiết tool 1 (decisions #11–#16): khóa hash, so prepayment chuyển
   khoản, giá vanlieu165, giờ gần nhất, tải tăng dần, luồng Tải dữ liệu → chọn → Tạo đơn.
