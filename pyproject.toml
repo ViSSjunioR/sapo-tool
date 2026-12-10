@@ -15,7 +15,6 @@ dependencies = [
   "SQLAlchemy>=2.0",
   "fastapi>=0.111",
   "uvicorn[standard]>=0.30",
-  "passlib[bcrypt]>=1.7",
   "itsdangerous>=2.2",
 ]
 
@@ -41,3 +40,6 @@ target-version = "py311"
 [tool.ruff.lint.isort]
 known-first-party = ["sapo_tool", "backend"]
 known-local-folder = ["factories"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

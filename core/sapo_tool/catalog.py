@@ -149,6 +149,25 @@ def build_targets(
     return out
 
 
+def refresh_catalog(which: str) -> int:
+    """Download one store's catalog now ("source" | "target"); returns the variant count.
+    Used by the UI button; ~1 request/s, about 2 minutes for bachoavanlieu."""
+    from .config import PROJECT_ROOT, load_settings
+    from .env import load_env
+    from .sapo_client import SapoBrowser
+
+    s = load_settings()
+    store = s.stores.source if which == "source" else s.stores.target
+    with SapoBrowser(s, load_env().chrome_profile_dir) as b:
+        variants = fetch_variants(b.store(which), s.sapo.page_limit)
+    save_catalog(
+        catalog_path(PROJECT_ROOT / "data", store.name),
+        variants,
+        ensure_utc(datetime.now().astimezone()),
+    )
+    return len(variants)
+
+
 def main(argv: list[str] | None = None) -> int:
     from .config import PROJECT_ROOT, load_settings
     from .env import load_env
