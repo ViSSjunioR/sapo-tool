@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, DatePicker, Input, Modal, Table, Tag, Tooltip } from 'antd'
+import { Alert, Button, DatePicker, Input, Modal, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -18,7 +18,8 @@ const TABS: { key: string; label: string; match: (s: string) => boolean }[] = [
 ]
 
 const TILES = ['ready', 'needs_review', 'approved', 'created', 'manual', 'skipped']
-const SELECTABLE = new Set(['ready', 'approved'])
+const SELECTABLE = new Set(['ready', 'approved', 'error', 'creating'])
+const F_VALUES = ['Chưa tạo', 'Đang tạo', 'Đã tạo']
 
 export function useJob() {
   const qc = useQueryClient()
@@ -45,6 +46,7 @@ export default function MainPage() {
   const [params, setParams] = useSearchParams()
   const day = params.get('ngay') || vnToday()
   const tab = params.get('loc') || 'all'
+  const fFilter = params.get('cotf') || 'all'
   const setParam = (k: string, v: string) => {
     const next = new URLSearchParams(params)
     next.set(k, v)
@@ -67,8 +69,27 @@ export default function MainPage() {
     onSuccess: (j) => qc.setQueryData(['job'], j),
   })
 
-  const rows = dayQ.data?.rows ?? []
-  const counts = dayQ.data?.counts ?? {}
+  const allRows = dayQ.data?.rows ?? []
+  const rows = useMemo(
+    () =>
+      fFilter === 'all' ? allRows
+        : fFilter === 'empty' ? allRows.filter((r) => !r.sheet_status)
+        : allRows.filter((r) => r.sheet_status === fFilter),
+    [allRows, fFilter],
+  )
+  const counts = useMemo(() => {
+    const c: Record<string, { count: number; amount: number }> = {}
+    for (const r of rows) {
+      const x = (c[r.status] ??= { count: 0, amount: 0 })
+      x.count += 1
+      x.amount += r.amount
+    }
+    return c
+  }, [rows])
+  const fCount = (v: string) =>
+    v === 'all' ? allRows.length
+      : v === 'empty' ? allRows.filter((r) => !r.sheet_status).length
+      : allRows.filter((r) => r.sheet_status === v).length
   const tabCount = (key: string) => rows.filter((r) => TABS.find((t) => t.key === key)!.match(r.status)).length
 
   const shown = useMemo(() => {
@@ -89,14 +110,26 @@ export default function MainPage() {
   const selRows = rows.filter((r) => selected.includes(r.key))
   const selAmount = selRows.reduce((a, r) => a + r.amount, 0)
 
-  const createM = useMutation({ mutationFn: () => api.post('/api/create', { statement_keys: selected }) })
+  const createM = useMutation({
+    mutationFn: (dry: boolean) => api.post<Job>('/api/create', { statement_keys: selected, dry_run: dry }),
+    onSuccess: (j, dry) => {
+      qc.setQueryData(['job'], j)
+      if (!dry) setSelected([])
+    },
+  })
   const confirmCreate = () =>
     Modal.confirm({
       title: `Tạo ${selRows.length} đơn trên vanlieu165?`,
-      content: `Tổng ${vnd(selAmount)}. Đơn sẽ được tạo thật trên Sapo và cập nhật cột F trên sheet.`,
+      content: (
+        <>
+          <p>Tổng {vnd(selAmount)}. Đơn được tạo thật trên Sapo, cột F trên sheet chuyển sang "Đã tạo".</p>
+          <p className="muted">Trước khi tạo, tool kiểm tra lại từng dòng với giá và tồn mới nhất; dòng nào không còn
+            hợp lệ sẽ chuyển về Cần xem, không tạo.</p>
+        </>
+      ),
       okText: 'Tạo đơn',
       cancelText: 'Thôi',
-      onOk: () => createM.mutateAsync().catch(() => undefined),
+      onOk: () => createM.mutateAsync(false).catch(() => undefined),
     })
 
   const columns: ColumnsType<DayRow> = [
@@ -122,6 +155,8 @@ export default function MainPage() {
         if (r.missing_from_sheet) parts.push(<div key="m" className="bad small">Không còn trên sheet</div>)
         if (r.status === 'needs_review' || r.status === 'error')
           parts.push(<div key="r" className="small">{r.reasons.map((x) => x.label).join(' · ')}</div>)
+        if (r.error && (r.status === 'error' || r.status === 'created' || r.status === 'creating'))
+          parts.push(<div key="x" className="small bad">{r.error}</div>)
         if (r.note) parts.push(<div key="n" className="small muted">{r.note}</div>)
         if (r.edited) parts.push(<div key="e" className="small muted">Sale đã sửa trên đơn</div>)
         if (r.approved_by && r.status === 'approved')
@@ -137,6 +172,10 @@ export default function MainPage() {
   ]
 
   const jobForThisDay = job.data && job.data.kind === 'fetch'
+  const createJob = job.data && job.data.kind === 'create' ? job.data : null
+  const createOutcomes = (createJob?.details?.outcomes as { result: string }[] | undefined) ?? []
+  const createTrouble =
+    !!createJob?.details?.stopped || createOutcomes.some((o) => o.result === 'error' || o.result === 'needs_review')
 
   return (
     <>
@@ -190,7 +229,18 @@ export default function MainPage() {
           <Alert type="success" showIcon closable title={`${job.data!.label}: xong`}
             description={<pre className="summary">{job.data!.message}</pre>} />
         )}
-        {createM.isError && <Alert type="warning" showIcon closable title={(createM.error as Error).message} />}
+        {createM.isError && <Alert type="error" showIcon closable title={(createM.error as Error).message} />}
+        {createJob?.state === 'running' && (
+          <Alert type="info" showIcon title={`${createJob.label}…`}
+            description="Đang tải lại giá/tồn vanlieu165, kiểm tra từng dòng rồi tạo đơn (khoảng 1 request/giây). Đừng tắt máy chủ." />
+        )}
+        {createJob?.state === 'error' && (
+          <Alert type="error" showIcon closable title={`${createJob.label}: lỗi`} description={createJob.message} />
+        )}
+        {createJob?.state === 'done' && (
+          <Alert type={createTrouble ? 'warning' : 'success'} showIcon closable title={`${createJob.label}: xong`}
+            description={<pre className="summary">{createJob.message}</pre>} />
+        )}
         {dayQ.isError && <Alert type="error" showIcon title={(dayQ.error as Error).message} />}
 
         <div className="tiles">
@@ -212,12 +262,25 @@ export default function MainPage() {
                 </Button>
               ))}
             </div>
+            <div className="row" style={{ gap: 8 }}>
+            <Select
+              value={fFilter}
+              style={{ width: 190 }}
+              onChange={(v) => setParam('cotf', v)}
+              aria-label="Lọc theo cột F trên sheet"
+              options={[
+                { value: 'all', label: `Cột F: tất cả (${fCount('all')})` },
+                ...F_VALUES.map((v) => ({ value: v, label: `Cột F: ${v} (${fCount(v)})` })),
+                ...(fCount('empty') ? [{ value: 'empty', label: `Cột F: để trống (${fCount('empty')})` }] : []),
+              ]}
+            />
             <Input.Search
               allowClear
               placeholder="Tìm số tiền, nội dung, mã đơn…"
               style={{ width: 300 }}
               onChange={(e) => setSearch(e.target.value)}
             />
+            </div>
           </div>
           <Table<DayRow>
             rowKey="key"
@@ -240,15 +303,17 @@ export default function MainPage() {
         <div className="inner">
           <span className="muted">
             Đã chọn <strong>{selRows.length}</strong> dòng · tổng <strong>{vnd(selAmount)}</strong> · chỉ chọn được dòng
-            Sẵn sàng / Đã duyệt
+            Sẵn sàng / Đã duyệt / Lỗi
           </span>
           <div className="row">
             <Button onClick={() => setSelected([])} disabled={!selected.length}>Bỏ chọn</Button>
-            <Tooltip title="Tool 2 (tạo đơn trên vanlieu165) đang được làm.">
-              <Button type="primary" size="large" disabled={!selected.length} onClick={confirmCreate}>
-                Tạo đơn ({selRows.length})
-              </Button>
-            </Tooltip>
+            <Button disabled={!selected.length || running} loading={createM.isPending}
+              onClick={() => createM.mutate(true)}>
+              Chạy thử
+            </Button>
+            <Button type="primary" size="large" disabled={!selected.length || running} onClick={confirmCreate}>
+              Tạo đơn ({selRows.length})
+            </Button>
           </div>
         </div>
       </div>

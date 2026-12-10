@@ -50,6 +50,7 @@ def create_app(
     settings: Settings | None = None,
     prepare=None,
     refresh_catalog=None,
+    create=None,
     frontend_dir: Path | None = PROJECT_ROOT / "frontend" / "dist",
 ) -> FastAPI:
     from sapo_tool.env import load_env
@@ -62,6 +63,8 @@ def create_app(
         from sapo_tool.tool1_prepare import prepare
     if refresh_catalog is None:
         from sapo_tool.catalog import refresh_catalog
+    if create is None:
+        from sapo_tool.tool2_create import create
     _setup_logging(data_dir)
 
     app = FastAPI(title="sapo-tool", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -73,6 +76,7 @@ def create_app(
         jobs=Jobs(user_errors=(PrepareError, SheetError, SapoError, CatalogMissing)),
         prepare=prepare,
         refresh_catalog=refresh_catalog,
+        create=create,
     )
     app.add_middleware(
         SessionMiddleware,

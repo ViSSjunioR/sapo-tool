@@ -44,7 +44,7 @@ export const STATUS: Record<string, { label: string; color: string }> = {
   approved: { label: 'Đã duyệt', color: 'blue' },
   creating: { label: 'Đang tạo', color: 'processing' },
   created: { label: 'Đã tạo', color: 'cyan' },
-  error: { label: 'Lỗi', color: 'red' },
+  error: { label: 'Lỗi tạo đơn', color: 'red' },
   skipped: { label: 'Bỏ qua', color: 'default' },
   manual: { label: 'Làm tay (cột F)', color: 'purple' },
 }

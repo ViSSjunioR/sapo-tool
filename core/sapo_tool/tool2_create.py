@@ -1,0 +1,443 @@
+"""Tool 2 – create POS orders on vanlieu165 for the statement lines the sale picked.
+
+The only code that creates orders (decisions #7). For each line, in time order:
+1. the line must still be on the sheet; column F "Đang tạo"/"Đã tạo" (done by a person)
+   → `manual`, skipped;
+2. judged again with fresh vanlieu165 prices/stock, minus what earlier orders of this run
+   took: anything wrong → back to `needs_review`, not created;
+3. a line tried before (crash, network error) is first looked up on vanlieu165 by the
+   key in the order note, so it is never created twice (decisions #8);
+4. status `creating` is saved, column F → "Đang tạo", the order is sent once, then
+   status `created` + order code, column F → "Đã tạo".
+
+CLI:
+  python -m sapo_tool.tool2_create --date 2026-12-10 --dry-run
+  python -m sapo_tool.tool2_create --keys <key1>,<key2> [--dry-run] [--limit 1]
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections import defaultdict
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Protocol
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import repo, review
+from .config import Settings
+from .db import QueueOrderRow, StatementLineRow
+from .models import REASON_LABELS, QueueStatus, TargetVariant
+from .money import format_vnd
+from .order_builder import OrderLine, build_pos_order, has_key, note_for
+from .sapo_client import BadResponse, SapoError, SessionExpired, UncertainResult
+from .sheets import LiveStatement, SheetError
+from .timeutil import format_vn, to_sapo_iso
+
+CREATABLE = {
+    QueueStatus.READY.value,
+    QueueStatus.APPROVED.value,
+    QueueStatus.ERROR.value,
+    QueueStatus.CREATING.value,  # left over by a crash: looked up before retrying
+}
+
+
+class TargetApi(Protocol):
+    def create_order(self, body: dict) -> dict: ...
+    def find_by_key(self, statement_key: str, since: datetime) -> dict | None: ...
+
+
+class SapoTargetApi:
+    """vanlieu165 through the Sapo client."""
+
+    def __init__(self, store, page_limit: int = 250):
+        self.store = store
+        self.page_limit = page_limit
+
+    def create_order(self, body: dict) -> dict:
+        data = self.store.post_json("/admin/orders/pos.json", body)
+        order = data.get("order")
+        if not isinstance(order, dict) or "id" not in order or "code" not in order:
+            raise UncertainResult("Sapo trả kết quả tạo đơn sai cấu trúc; kiểm tra trên Sapo.")
+        return order
+
+    def find_by_key(self, statement_key: str, since: datetime) -> dict | None:
+        params = {
+            "created_on_min": to_sapo_iso(since),
+            "created_on_max": to_sapo_iso(datetime.now(UTC) + timedelta(minutes=5)),
+        }
+        for o in self.store.get_pages("/admin/orders.json", "orders", params, self.page_limit):
+            if has_key(o.get("note"), statement_key) and o.get("status") != "cancelled":
+                return o
+        return None
+
+
+class _LessStock(Mapping):
+    """Catalog view where stock already used by this run's orders is taken off."""
+
+    def __init__(self, targets: Mapping[int, TargetVariant], used: Mapping[int, Decimal]):
+        self._t = targets
+        self._used = used
+
+    def __getitem__(self, vid: int) -> TargetVariant:
+        t = self._t[vid]
+        used = self._used.get(t.stock_key)
+        return replace(t, stock_available=t.stock_available - used) if used else t
+
+    def __iter__(self) -> Iterator[int]:
+        return iter(self._t)
+
+    def __len__(self) -> int:
+        return len(self._t)
+
+
+@dataclass
+class Outcome:
+    key: str
+    queue_id: int
+    time_utc: datetime | None
+    amount: int
+    result: str  # created | found | dry_run | needs_review | manual | error | skipped
+    message: str = ""
+    order_code: str | None = None
+
+
+RESULT_LABELS = {
+    "created": "Đã tạo",
+    "found": "Đã có đơn từ lần trước",
+    "dry_run": "Chạy thử (không tạo)",
+    "needs_review": "Chuyển về Cần xem",
+    "manual": "Đã có người làm tay (cột F)",
+    "error": "Lỗi",
+    "skipped": "Bỏ qua",
+}
+
+
+@dataclass
+class CreateSummary:
+    dry_run: bool
+    outcomes: list[Outcome] = field(default_factory=list)
+    stopped: str | None = None  # why the run stopped early (session expired, ...)
+
+    def count(self, result: str) -> int:
+        return sum(1 for o in self.outcomes if o.result == result)
+
+    def to_dict(self) -> dict:
+        return {
+            "dry_run": self.dry_run,
+            "stopped": self.stopped,
+            "outcomes": [
+                {"key": o.key, "queue_id": o.queue_id, "result": o.result, "message": o.message,
+                 "order_code": o.order_code, "amount": o.amount}
+                for o in self.outcomes
+            ],
+        }  # fmt: skip
+
+    def format_vi(self) -> str:
+        head = "CHẠY THỬ – không tạo đơn nào. " if self.dry_run else ""
+        counts = [
+            f"{RESULT_LABELS[r]}: {self.count(r)}" for r in RESULT_LABELS if self.count(r)
+        ]
+        out = [head + (" · ".join(counts) or "Không có dòng nào.")]
+        if self.stopped:
+            out.append(f"DỪNG GIỮA CHỪNG: {self.stopped}")
+        for o in self.outcomes:
+            t = format_vn(o.time_utc)[-8:] if o.time_utc else "?"
+            code = f" → {o.order_code}" if o.order_code else ""
+            msg = f": {o.message}" if o.message else ""
+            out.append(f"  {t} {format_vnd(o.amount)} đ – {RESULT_LABELS[o.result]}{code}{msg}")
+        return "\n".join(out)
+
+
+SheetFor = Callable[[date], LiveStatement]
+
+
+def run_create(
+    session: Session,
+    settings: Settings,
+    keys: list[str],
+    api: TargetApi,
+    sheet_for: SheetFor,
+    targets: Mapping[int, TargetVariant],
+    variants: Mapping[int, dict],
+    by: str,
+    dry_run: bool = False,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> CreateSummary:
+    """Core of tool 2 against an open session. Commits after every order so a crash
+    never loses an order that was created."""
+    st = settings.sheets.statement
+    sv = st.status_values
+    manual_values = {sv["creating"], sv["created"]}
+    col_f = st.columns.status
+    col_g = st.columns.target_code
+    summary = CreateSummary(dry_run=dry_run)
+    used: dict[int, Decimal] = defaultdict(Decimal)
+    live_targets = _LessStock(targets, used)
+    sheets: dict[date, LiveStatement | SheetError] = {}
+
+    rows = session.execute(
+        select(QueueOrderRow, StatementLineRow)
+        .join(StatementLineRow, StatementLineRow.key == QueueOrderRow.statement_key)
+        .where(QueueOrderRow.statement_key.in_(keys))
+        .order_by(StatementLineRow.time_utc)
+    ).all()
+    found_keys = {q.statement_key for q, _ in rows}
+    for k in keys:
+        if k not in found_keys:
+            summary.outcomes.append(Outcome(k, 0, None, 0, "skipped", "Không có trong hàng chờ."))
+
+    for row, line in rows:
+        out = Outcome(row.statement_key, row.id, line.time_utc, line.amount, "skipped")
+        summary.outcomes.append(out)
+        if summary.stopped:
+            out.message = "Chưa làm vì lượt chạy đã dừng."
+            continue
+        if row.status not in CREATABLE:
+            out.message = f"Trạng thái hiện tại không tạo được ({row.status})."
+            continue
+
+        # 1. The line on the live sheet.
+        if line.day not in sheets:
+            try:
+                sheets[line.day] = sheet_for(line.day)
+            except SheetError as exc:
+                sheets[line.day] = exc
+        sheet = sheets[line.day]
+        try:
+            if isinstance(sheet, SheetError):
+                raise sheet
+            live = sheet.find(row.statement_key)
+        except SheetError as exc:
+            out.result, out.message = "error", f"Không đọc được sheet sao kê: {exc}"
+            continue
+        if live is None:
+            out.result, out.message = "error", "Dòng không còn trên sheet sao kê (bị xóa/sửa)."
+            continue
+        if live.sheet_status in manual_values:
+            row.status = QueueStatus.MANUAL.value
+            session.commit()
+            out.result, out.message = "manual", f"Cột F đang là \"{live.sheet_status}\"."
+            continue
+
+        # 2. A line tried before: maybe the order exists already.
+        if row.attempted_at is not None:
+            try:
+                existing = api.find_by_key(row.statement_key, row.attempted_at - timedelta(minutes=10))
+            except SessionExpired as exc:
+                summary.stopped = str(exc)
+                out.result, out.message = "error", str(exc)
+                continue
+            except SapoError as exc:
+                out.result, out.message = "error", f"Không kiểm tra được đơn cũ: {exc}"
+                continue
+            if existing is not None:
+                if not dry_run:
+                    _mark_created(row, existing, by, line.amount)
+                    session.commit()
+                    _write_sheet(row, sheet, {col_f: sv["created"]} | (
+                        {col_g: existing["code"]} if settings.tool2.write_order_code else {}))
+                    session.commit()
+                out.result, out.order_code = "found", existing.get("code")
+                out.message = "Lần trước đã tạo được đơn này; không tạo lại."
+                continue
+
+        # 3. Judge again with fresh prices and stock.
+        draft, _order = review.draft_for(session, row, live_targets)
+        if draft.status != QueueStatus.READY:
+            labels = "; ".join(REASON_LABELS[r] for r in draft.reasons)
+            if not dry_run:
+                row.status = QueueStatus.NEEDS_REVIEW.value
+                row.approved_by = row.approved_at = None
+                repo.save_draft(session, draft, row.source_order_code)
+                session.commit()
+            out.result, out.message = "needs_review", labels
+            continue
+
+        missing = [dl.target.id for dl in draft.lines if dl.target.id not in variants]
+        if missing:
+            out.result, out.message = "error", f"Không có dữ liệu sản phẩm {missing} trong danh mục."
+            continue
+        body = build_pos_order(
+            [OrderLine(variants[dl.target.id], dl.quantity, dl.price) for dl in draft.lines],
+            draft.total,
+            note_for(row.statement_key, row.source_order_code, line.amount),
+            settings.stores.target,
+            settings.tool2.send_variant,
+        )
+        if dry_run:
+            out.result = "dry_run"
+            out.message = f"{len(draft.lines)} món, tổng {format_vnd(draft.total)} đ"
+            _take_stock(used, draft)
+            continue
+
+        # 4. Create.
+        previous_status = row.status
+        row.status = QueueStatus.CREATING.value
+        row.attempted_at = now()
+        row.error = None
+        session.commit()
+        sheet_warning = _try_write(sheet, row.statement_key, {col_f: sv["creating"]})
+        try:
+            order = api.create_order(body)
+        except SessionExpired as exc:
+            # Rejected before anything was created.
+            row.status, row.attempted_at = previous_status, None
+            session.commit()
+            _try_write(sheet, row.statement_key, {col_f: sv["not_created"]})
+            summary.stopped = str(exc)
+            out.result, out.message = "error", str(exc)
+            continue
+        except BadResponse as exc:
+            row.status, row.attempted_at, row.error = QueueStatus.ERROR.value, None, str(exc)
+            session.commit()
+            _try_write(sheet, row.statement_key, {col_f: sv["not_created"]})
+            out.result, out.message = "error", str(exc)
+            continue
+        except SapoError as exc:  # UncertainResult and others: maybe created
+            row.status = QueueStatus.ERROR.value
+            row.error = f"{exc} Bấm tạo lại: tool sẽ tìm đơn theo mã trước khi tạo."
+            session.commit()
+            summary.stopped = f"Không rõ kết quả tạo đơn: {exc}"
+            out.result, out.message = "error", row.error
+            continue
+
+        _mark_created(row, order, by, line.amount)
+        session.commit()
+        _take_stock(used, draft)
+        _write_sheet(row, sheet, {col_f: sv["created"]} | (
+            {col_g: order["code"]} if settings.tool2.write_order_code else {}))  # fmt: skip
+        session.commit()
+        out.result, out.order_code = "created", order["code"]
+        out.message = "; ".join(m for m in (row.error, sheet_warning) if m)
+    return summary
+
+
+def _mark_created(row: QueueOrderRow, order: dict, by: str, amount: int) -> None:
+    row.status = QueueStatus.CREATED.value
+    row.vanlieu_order_id = order.get("id")
+    row.vanlieu_order_code = order.get("code")
+    row.created_by = by
+    total = order.get("total")
+    row.error = None
+    if total is not None and round(float(total)) != amount:
+        row.error = (
+            f"Đơn đã tạo nhưng tổng trên Sapo {format_vnd(round(float(total)))} đ khác số tiền "
+            f"sao kê {format_vnd(amount)} đ – kiểm tra đơn {order.get('code')}."
+        )
+
+
+def _take_stock(used: dict[int, Decimal], draft) -> None:
+    for dl in draft.lines:
+        used[dl.target.stock_key] += dl.quantity * dl.target.stock_factor
+
+
+def _try_write(sheet: LiveStatement, key: str, cells: dict[str, str]) -> str | None:
+    try:
+        sheet.write(key, cells)
+        return None
+    except SheetError as exc:
+        return f"Chưa ghi được cột F: {exc}"
+
+
+def _write_sheet(row: QueueOrderRow, sheet: LiveStatement, cells: dict[str, str]) -> None:
+    warning = _try_write(sheet, row.statement_key, cells)
+    row.sheet_written = warning is None
+    if warning:
+        row.error = "; ".join(m for m in (row.error, warning) if m)
+
+
+def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
+    """Full run with real Sapo + Google Sheets. Used by the backend and the CLI."""
+    from .catalog import build_targets, catalog_path, ensure_catalog, fetch_variants
+    from .config import PROJECT_ROOT, load_settings
+    from .db import Run, make_engine, make_session_factory
+    from .env import load_env
+    from .sapo_client import SapoBrowser
+    from .sheets import open_live_statement
+
+    settings = load_settings()
+    env = load_env()
+    tgt = settings.stores.target
+    st = settings.sheets.statement
+    Session = make_session_factory(make_engine(env.db_path))
+    started = datetime.now(UTC)
+
+    with Session() as session:
+        def sheet_for(day: date) -> LiveStatement:
+            sheet_id = repo.get_sheet_id(session, day)
+            if not sheet_id:
+                raise SheetError(f"chưa có link sheet của ngày {day:%d-%m-%Y}")
+            return open_live_statement(
+                sheet_id, st.tab_gid, day, st.columns, env.google_service_account_file
+            )
+
+        with SapoBrowser(settings, env.chrome_profile_dir) as browser:
+            store = browser.store("target")
+            _, raw, _ = ensure_catalog(
+                catalog_path(PROJECT_ROOT / "data", tgt.name),
+                lambda: fetch_variants(store, settings.sapo.page_limit),
+                started,
+                settings.tool2.catalog_max_age_minutes,
+            )
+            targets = build_targets(raw, tgt.price_list_id, tgt.location_id)
+            variants = {v["id"]: v for v in raw}
+            summary = run_create(
+                session, settings, keys, SapoTargetApi(store, settings.sapo.page_limit),
+                sheet_for, targets, variants, by, dry_run,
+            )  # fmt: skip
+        if not dry_run:
+            session.add(Run(tool="tool2", started_at=started, finished_at=datetime.now(UTC),
+                            dry_run=False, summary=summary.to_dict(), error=summary.stopped))  # fmt: skip
+            session.commit()
+    return summary
+
+
+def keys_for_day(day: date) -> list[str]:
+    """Every line of the day that tool 2 may create (CLI --date)."""
+    from .db import make_engine, make_session_factory
+    from .env import load_env
+
+    with make_session_factory(make_engine(load_env().db_path))() as s:
+        return list(
+            s.scalars(
+                select(QueueOrderRow.statement_key)
+                .join(StatementLineRow, StatementLineRow.key == QueueOrderRow.statement_key)
+                .where(StatementLineRow.day == day, QueueOrderRow.status.in_(CREATABLE))
+                .order_by(StatementLineRow.time_utc)
+            )
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m sapo_tool.tool2_create")
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--date", type=date.fromisoformat, help="mọi dòng tạo được của ngày")
+    which.add_argument("--keys", help="mã dòng sao kê, cách nhau bằng dấu phẩy")
+    parser.add_argument("--limit", type=int, help="chỉ làm N dòng đầu")
+    parser.add_argument("--dry-run", action="store_true", help="kiểm tra, không tạo đơn")
+    parser.add_argument("--by", default="cli", help="tên người chạy, ghi vào đơn chờ")
+    args = parser.parse_args(argv)
+
+    keys = keys_for_day(args.date) if args.date else [k.strip() for k in args.keys.split(",") if k.strip()]
+    if args.limit:
+        keys = keys[: args.limit]
+    if not keys:
+        print("Không có dòng nào để tạo.")
+        return 0
+    try:
+        summary = create(keys, args.by, dry_run=args.dry_run)
+    except (SapoError, SheetError) as exc:
+        print(f"LỖI: {exc}", file=sys.stderr)
+        return 2
+    print(summary.format_vi())
+    return 1 if summary.stopped else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -45,6 +45,13 @@ def _require_editable(row: QueueOrderRow) -> None:
 
 def reevaluate(session: Session, row: QueueOrderRow, targets: Targets) -> Draft:
     """Re-judge one entry from its stored state + edits, and save the result."""
+    draft, order = draft_for(session, row, targets)
+    repo.save_draft(session, draft, order.code if order else None)
+    return draft
+
+
+def draft_for(session: Session, row: QueueOrderRow, targets: Targets):
+    """(draft, source order) for an entry with the sale's edits; nothing is saved."""
     line = repo.get_statement_line(session, row.statement_key)
     if line is None:
         raise ReviewError("Không tìm thấy dòng sao kê (có thể đã bị xóa khi dọn dữ liệu cũ).")
@@ -67,8 +74,7 @@ def reevaluate(session: Session, row: QueueOrderRow, targets: Targets) -> Draft:
         repo.int_keys(ov.get("targets")) if same else None,
         repo.int_keys(ov.get("prices")) if same else None,
     )  # fmt: skip
-    repo.save_draft(session, draft, order.code if order else None)
-    return draft
+    return draft, order
 
 
 def _set_overrides(row: QueueOrderRow, ov: dict, by: str) -> None:

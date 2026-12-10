@@ -70,7 +70,8 @@ POS gửi kèm nguyên object `variant` trong mỗi dòng. **Chưa kiểm chứn
 Response: `order.id`, `order.code` (SON…), `order.total`, `status: "completed"`,
 `einvoice_status`, `create_invoice: false`. Luôn so `order.total` với số tiền sao kê.
 
-Tìm đơn theo note (chống trùng): **chưa kiểm chứng** — thử
-`GET /admin/orders.json?query=<mã>` trên vanlieu165.
+Tìm đơn theo note (chống trùng): tool 2 không dùng `query` (chưa kiểm chứng) mà liệt kê
+`GET /admin/orders.json?created_on_min=&created_on_max=` quanh giờ gửi và tìm `[SK <mã>]`
+trong `note`. **Chưa thử trên vanlieu165**: kiểm chứng ở đơn thật đầu tiên.
 
 Hủy đơn, hóa đơn điện tử: chưa khảo sát.

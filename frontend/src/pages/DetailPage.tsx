@@ -263,7 +263,10 @@ export default function DetailPage() {
           )}
           {x.status === 'skipped' && <Alert type="info" showIcon title={`Đã bỏ qua${x.note ? `: ${x.note}` : ''}`} />}
           {x.status === 'manual' && <Alert type="info" showIcon title="Cột F trên sheet đã là Đã tạo / Đang tạo: dòng này do người làm tay." />}
-          {x.error && <Alert type="error" showIcon title={x.error} />}
+          {x.status === 'created' && (
+            <Alert type="success" showIcon title={`Đã tạo đơn ${x.vanlieu_order_code ?? ''} trên vanlieu165${x.created_by ? ` (${x.created_by})` : ''}.`} />
+          )}
+          {x.error && <Alert type={x.status === 'created' ? 'warning' : 'error'} showIcon title={x.error} />}
 
           <section className="panel">
             <div className="panel-head" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

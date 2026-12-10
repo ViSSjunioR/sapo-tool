@@ -24,7 +24,7 @@
 | `order_builder.py` | Dựng payload `orders/pos.json` từ đơn chờ đã hợp lệ |
 | `source_orders.py` | Tải đơn bachoavanlieu theo khoảng giờ, lọc hủy/không chuyển khoản, lưu DB |
 | `tool1_prepare.py` | Hàm `prepare(date)` (backend gọi) + CLI: tải tăng dần, ghép, đánh giá, ghi hàng chờ |
-| `tool2_create.py` | CLI: tạo đơn `ready`/`approved`, có `--dry-run` |
+| `tool2_create.py` | Tạo đơn cho các dòng được chọn (#26): `create(keys, by, dry_run)` + CLI `--date`/`--keys`, `--dry-run`, `--limit` |
 | `maintenance.py` | Sao lưu DB mỗi ngày, xóa dữ liệu ngày cũ, xuất/nhập bảng ánh xạ (decisions #24); tool 1 tự gọi trước mỗi lần chạy thật |
 
 ## Dữ liệu (SQLite)
@@ -77,7 +77,8 @@ Logic sửa/duyệt nằm trong `core/sapo_tool/review.py`; tìm sản phẩm tr
   · `POST /api/mappings` {source_variant_id, target_variant_id (0 = không có bên 165)} →
   `confirmed` và tính lại các dòng đang mở có món đó · `DELETE /api/mappings/{id}` ·
   `GET /api/mappings/recent`
-- `POST /api/create` – tool 2, hiện trả 501 (chưa làm)
+- `POST /api/create` {statement_keys, dry_run} – tool 2 chạy nền (#26); kết quả từng dòng
+  trong `GET /api/job`
 
 ## Frontend (`frontend/`)
 Bản phác đã được người dùng duyệt (2026-12-10):

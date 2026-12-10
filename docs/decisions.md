@@ -96,3 +96,15 @@ khi đánh giá lại không còn lý do nào (tổng khớp đúng, đủ ghép
 tool 2 kiểm tra lại trước khi tạo. Ghép món trên màn Bảng ánh xạ thì tính lại ngay các dòng
 đang mở có món đó. **Lý do:** "Tải dữ liệu" chạy nhiều lần mỗi ngày, không được xóa công
 sức của sale.
+
+## 26. Tool 2: kiểm tra lại, ghi cột F, chống tạo trùng
+Sale chọn dòng (Sẵn sàng / Đã duyệt / Lỗi) rồi bấm Tạo đơn (hoặc Chạy thử). Mỗi dòng, theo
+giờ: (1) đọc lại sheet – dòng phải còn, cột F đã "Đang tạo"/"Đã tạo" thì coi là làm tay,
+không tạo; (2) đánh giá lại với giá/tồn vanlieu165 tải lại (cũ hơn 5 phút thì tải lại),
+trừ phần tồn các đơn trước trong cùng lượt đã dùng; không hợp lệ thì về Cần xem; (3) lưu
+`creating` + giờ gửi, cột F "Đang tạo", gửi API đúng **một lần**, rồi `created` + mã đơn,
+cột F "Đã tạo". Sapo từ chối → `error`, cột F về "Chưa tạo". Lỗi mạng/5xx (không rõ đã tạo
+chưa) → `error`, dừng lượt; lần tạo lại sẽ tìm đơn trên vanlieu165 có `[SK <mã dòng>]` trong
+ghi chú trước khi gửi. Hết phiên Sapo → dừng, dòng trở lại trạng thái cũ. Ghi sheet lỗi
+không làm mất đơn đã tạo (ghi chú lỗi trên dòng). Ghi mã đơn vào cột G và gửi kèm object
+`variant` là tùy chọn (`tool2.write_order_code`, `tool2.send_variant`), mặc định tắt.

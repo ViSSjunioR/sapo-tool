@@ -103,6 +103,7 @@ def get_day(
             "note": q.note if q else None, "edited": bool(q and q.overrides),
             "approved_by": q.approved_by if q else None,
             "vanlieu_order_code": q.vanlieu_order_code if q else None,
+            "error": q.error if q else None,
             "missing_from_sheet": missing,
         })  # fmt: skip
     sheet_id = fs.sheet_id if fs else None
@@ -150,9 +151,35 @@ def job(st: AppState = Depends(state), _u: User = Depends(current_user)):
     return st.jobs.status()
 
 
+class CreateIn(BaseModel):
+    statement_keys: list[str]
+    dry_run: bool = False
+
+
 @router.post("/create")
-def create(_u: User = Depends(current_user)):
-    raise HTTPException(501, "Chức năng tạo đơn trên vanlieu165 (tool 2) đang được làm.")
+def create(
+    body: CreateIn,
+    s: Session = Depends(db),
+    st: AppState = Depends(state),
+    u: User = Depends(current_user),
+):
+    """Tool 2 for the selected lines, in the background (one job at a time)."""
+    from sapo_tool.tool2_create import CREATABLE
+
+    keys = list(dict.fromkeys(body.statement_keys))
+    if not keys:
+        raise HTTPException(400, "Chưa chọn dòng nào.")
+    ok = set(s.scalars(select(QueueOrderRow.statement_key).where(
+        QueueOrderRow.statement_key.in_(keys), QueueOrderRow.status.in_(CREATABLE))))  # fmt: skip
+    if not ok:
+        raise HTTPException(400, "Không có dòng nào tạo được (chỉ dòng Sẵn sàng, Đã duyệt, Lỗi).")
+    label = f"{'Chạy thử tạo' if body.dry_run else 'Tạo'} {len(keys)} đơn"
+
+    def run():
+        summary = st.create(keys, u.username, body.dry_run)
+        return summary.format_vi(), summary.to_dict()
+
+    return st.jobs.start("create", label, u.username, run)
 
 
 # --- detail screen ---------------------------------------------------------------
@@ -262,6 +289,7 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
         "edited_at": _iso(row.edited_at),
         "approved_by": row.approved_by, "approved_at": _iso(row.approved_at),
         "vanlieu_order_code": row.vanlieu_order_code, "error": row.error,
+        "created_by": row.created_by, "sheet_written": row.sheet_written,
         "can_edit": editable,
         "can_approve": editable and row.status == QueueStatus.READY.value,
     }  # fmt: skip

@@ -71,9 +71,17 @@ def client(tmp_path):
             s.commit()
         return summary
 
+    created = []
+
+    def fake_create(keys, by, dry_run):
+        from sapo_tool.tool2_create import CreateSummary
+
+        created.append((keys, by, dry_run))
+        return CreateSummary(dry_run=dry_run)
+
     app = create_app(
         db_path=db_path, data_dir=tmp_path, settings=SETTINGS, prepare=fake_prepare,
-        refresh_catalog=lambda which: 3, frontend_dir=None,
+        refresh_catalog=lambda which: 3, frontend_dir=None, create=fake_create,
     )  # fmt: skip
     with TestClient(app) as c:
         yield c
@@ -166,4 +174,23 @@ def test_fetch_error_and_catalog(client):
     assert job["state"] == "error" and "Sheet không có dòng" in job["message"]
     assert client.get("/api/catalog/target", params={"q": "hao hao"}).json()[0]["id"] == 101
     assert client.get("/api/catalog/status").json()["source_count"] == 0
-    assert client.post("/api/create").status_code == 501
+    assert client.post("/api/create", json={"statement_keys": []}).status_code == 400
+    assert client.post("/api/create", json={"statement_keys": ["nope"]}).status_code == 400
+
+
+def test_create_runs_tool2_job(client):
+    login(client)
+    run_fetch(client)
+    day = client.get("/api/day?date=2026-12-10").json()
+    a = next(r for r in day["rows"] if r["description"] == "A chuyen tien")
+    client.patch(f"/api/queue/{a['queue_id']}/lines/0", json={"price": 25000})
+    r = client.post("/api/create", json={"statement_keys": [a["key"]], "dry_run": True})
+    assert r.status_code == 200 and r.json()["label"] == "Chạy thử tạo 1 đơn"
+    import time
+
+    for _ in range(200):
+        job = client.get("/api/job").json()
+        if job["state"] != "running":
+            break
+        time.sleep(0.01)
+    assert job["state"] == "done" and job["details"]["dry_run"] is True

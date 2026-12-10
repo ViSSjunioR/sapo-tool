@@ -127,6 +127,64 @@ def open_worksheet(sheet_id: str, tab_gid: int, service_account_file: Path | Non
         raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
 
 
+class LiveStatement:
+    """The statement sheet of one day, for tool 2: find a line by its key and write
+    column F (decisions #18) and, if enabled, G. Rows may move while people edit the
+    sheet, so the row is checked again right before each write."""
+
+    def __init__(self, ws, day: date, columns: StatementColumns):
+        self.ws = ws
+        self.day = day
+        self.columns = columns
+        self._by_key: dict[str, StatementLine] | None = None
+
+    def _values(self, fn, *args):
+        import gspread
+
+        try:
+            return fn(*args)
+        except gspread.exceptions.APIError as exc:
+            raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
+
+    def reload(self) -> None:
+        lines, _ = parse_statement_rows(self._values(self.ws.get_all_values), self.day, self.columns)
+        self._by_key = {x.key: x for x in lines}
+
+    def find(self, key: str) -> StatementLine | None:
+        if self._by_key is None:
+            self.reload()
+        return self._by_key.get(key)
+
+    def _row_matches(self, line: StatementLine) -> bool:
+        row = self._values(self.ws.row_values, line.row)
+        try:
+            amount = parse_vnd(_cell(row, col_index(self.columns.credit)))
+            t = parse_statement_time(_cell(row, col_index(self.columns.time)))
+        except (ValueError, TypeError):
+            return False
+        desc = " ".join(_cell(row, col_index(self.columns.description)).split())
+        return t == line.time_utc and amount == line.amount and desc == " ".join(
+            line.description.split()
+        )
+
+    def write(self, key: str, cells: dict[str, str]) -> None:
+        """cells: column letter -> value, e.g. {"F": "Đã tạo"}."""
+        line = self.find(key)
+        if line is not None and not self._row_matches(line):
+            self.reload()
+            line = self.find(key)
+        if line is None:
+            raise SheetError("Dòng sao kê không còn trên sheet (bị xóa hoặc sửa).")
+        for letter, value in cells.items():
+            self._values(self.ws.update_cell, line.row, col_index(letter) + 1, value)
+
+
+def open_live_statement(
+    sheet_id: str, tab_gid: int, day: date, columns: StatementColumns, service_account_file
+) -> LiveStatement:
+    return LiveStatement(open_worksheet(sheet_id, tab_gid, service_account_file), day, columns)
+
+
 def read_statement(
     sheet_id: str,
     tab_gid: int,

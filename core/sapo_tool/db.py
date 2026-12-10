@@ -125,6 +125,10 @@ class QueueOrderRow(Base):
     edited_by: Mapped[str | None] = mapped_column(String(100))
     edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     note: Mapped[str | None] = mapped_column(Text)  # e.g. why it was skipped
+    # tool 2: when the create call was sent (dedupe on retry, #8); column F written?
+    attempted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_by: Mapped[str | None] = mapped_column(String(100))
+    sheet_written: Mapped[bool | None] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 

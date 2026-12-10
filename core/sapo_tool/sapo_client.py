@@ -38,6 +38,11 @@ class BadResponse(SapoError):
     pass
 
 
+class UncertainResult(SapoError):
+    """A write was sent but we do not know whether Sapo applied it (network error, 5xx).
+    Never retry blindly: look the result up first (decisions #8)."""
+
+
 @dataclass(frozen=True)
 class RawResponse:
     status: int
@@ -48,6 +53,8 @@ class RawResponse:
 
 # (absolute url, query params) -> RawResponse. Real one wraps Playwright; tests fake it.
 Transport = Callable[[str, dict[str, Any]], RawResponse]
+# (absolute url, JSON body) -> RawResponse
+PostTransport = Callable[[str, dict[str, Any]], RawResponse]
 
 _RETRY_STATUSES = {429, 500, 502, 503, 504}
 _LOGIN_MARKERS = ("/login", "/signin", "accounts.sapo.vn", "/authorization")
@@ -79,10 +86,12 @@ class SapoStore:
         throttle: Throttle,
         max_retries: int = 3,
         sleep=time.sleep,
+        post_transport: PostTransport | None = None,
     ):
         self.name = name
         self.base_url = base_url.rstrip("/")
         self._transport = transport
+        self._post_transport = post_transport
         self._throttle = throttle
         self._max_retries = max_retries
         self._sleep = sleep
@@ -127,6 +136,38 @@ class SapoStore:
             return data
         raise SapoError(f"[{self.name}] {path} lỗi sau {self._max_retries} lần thử")
 
+    def post_json(self, path: str, body: dict[str, Any]) -> dict:
+        """One POST, never retried (creating an order is not idempotent)."""
+        if self._post_transport is None:
+            raise SapoError(f"[{self.name}] chưa hỗ trợ gửi dữ liệu")
+        self._throttle.wait()
+        try:
+            resp = self._post_transport(self.base_url + path, body)
+        except Exception as exc:
+            raise UncertainResult(
+                f"[{self.name}] Lỗi mạng khi gửi {path}: {exc}. Không rõ Sapo đã nhận chưa."
+            ) from exc
+        if resp.status in (401, 403) or _looks_like_login(resp.url):
+            raise SessionExpired(
+                f"[{self.name}] Hết phiên đăng nhập Sapo. "
+                "Chạy: python -m sapo_tool.sapo_client --login"
+            )
+        if resp.status >= 500:
+            raise UncertainResult(
+                f"[{self.name}] {path} trả về HTTP {resp.status}. Không rõ Sapo đã nhận chưa."
+            )
+        data = None
+        if "json" in resp.content_type.lower():
+            try:
+                data = json.loads(resp.text)
+            except json.JSONDecodeError:
+                data = None
+        if resp.status not in (200, 201):
+            raise BadResponse(f"[{self.name}] Sapo từ chối ({resp.status}): {_error_text(data, resp.text)}")
+        if not isinstance(data, dict):
+            raise UncertainResult(f"[{self.name}] {path} trả kết quả không đọc được.")
+        return data
+
     def get_pages(
         self, path: str, key: str, params: dict[str, Any] | None = None, limit: int = 250
     ) -> Iterator[dict]:
@@ -153,6 +194,20 @@ class SapoStore:
         if not isinstance(total, int):
             raise BadResponse(f"[{self.name}] {path} thiếu metadata.total")
         return total
+
+
+def _error_text(data: Any, text: str) -> str:
+    """Sapo errors look like {"error": "..."} or {"errors": {"field": ["..."]}}."""
+    if isinstance(data, dict):
+        if isinstance(data.get("error"), str):
+            return data["error"]
+        errs = data.get("errors")
+        if isinstance(errs, dict):
+            return "; ".join(f"{k}: {', '.join(map(str, v)) if isinstance(v, list) else v}"
+                             for k, v in errs.items())  # fmt: skip
+        if errs:
+            return str(errs)[:300]
+    return (text or "")[:300]
 
 
 def _looks_like_login(url: str) -> bool:
@@ -205,6 +260,18 @@ class SapoBrowser:
             text=r.text(),
         )
 
+    def _post_transport(self, url: str, body: dict[str, Any]) -> RawResponse:
+        r = self.context.request.post(
+            url, data=json.dumps(body),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+        )  # fmt: skip
+        return RawResponse(
+            status=r.status,
+            url=r.url,
+            content_type=r.headers.get("content-type", ""),
+            text=r.text(),
+        )
+
     def store(self, which: str) -> SapoStore:
         cfg = getattr(self.settings.stores, which)
         return SapoStore(
@@ -213,6 +280,7 @@ class SapoBrowser:
             self._transport,
             self.throttle,
             max_retries=self.settings.sapo.max_retries,
+            post_transport=self._post_transport,
         )
 
 

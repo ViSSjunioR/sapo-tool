@@ -57,6 +57,7 @@ export type DayRow = {
   edited: boolean
   approved_by: string | null
   vanlieu_order_code: string | null
+  error: string | null
   missing_from_sheet: boolean
 }
 
@@ -135,6 +136,8 @@ export type Detail = {
   approved_at: string | null
   vanlieu_order_code: string | null
   error: string | null
+  created_by: string | null
+  sheet_written: boolean | null
   can_edit: boolean
   can_approve: boolean
 }

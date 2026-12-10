@@ -75,6 +75,9 @@ class Sapo(BaseModel):
 
 class Tool2(BaseModel):
     auto_run_minutes: int = 0
+    catalog_max_age_minutes: int = 5  # reload vanlieu165 prices/stock before creating
+    send_variant: bool = False  # also send the variant object per line, like the POS screen
+    write_order_code: bool = False  # write the vanlieu165 order code to column G (open question)
 
 
 class Storage(BaseModel):

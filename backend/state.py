@@ -104,3 +104,5 @@ class AppState:
     # Injected so tests run without Sapo / Google: (day, sheet_link) -> PrepareSummary
     prepare: Callable = field(default=None)
     refresh_catalog: Callable = field(default=None)
+    # (statement keys, by, dry_run) -> CreateSummary (tool 2)
+    create: Callable = field(default=None)

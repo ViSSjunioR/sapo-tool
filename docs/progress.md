@@ -17,7 +17,10 @@ Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm 
    giao diện. Việc người dùng cần làm: tạo tài khoản sale, chọn máy chạy máy chủ (README).
    Còn thiếu: nhật ký `audit_log` (hiện có `edited_by`, `approved_by`, `mapping_history`),
    màn danh sách loại trừ.
-3. Tool 2 (`order_builder`, `tool2_create`) – thử 1 đơn thật.
+3. **Tool 2 đã code xong** (decisions #26, test với Sapo/sheet giả). **Chưa tạo đơn thật nào**:
+   cần người dùng đồng ý rồi thử 1 đơn (Chạy thử trước), kiểm tra trên vanlieu165: thuế,
+   tổng, ghi chú `[SK …]`, cột F; nếu Sapo đòi object `variant` thì bật `tool2.send_variant`.
+   Lọc theo cột F trên màn danh sách đã có.
 
 Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (decisions #22) → cần cờ
 `edited` trên `queue_orders` để lần "Tải dữ liệu" sau không tính lại và xóa chỉnh sửa.
@@ -45,6 +48,8 @@ Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (de
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-10: tool 2 (tạo đơn, ghi cột F, chống trùng) + nút Tạo đơn/Chạy thử + lọc cột F.
+  120 test.
 - 2026-12-10: backend API + giao diện (danh sách, chi tiết, bảng ánh xạ, đăng nhập); sửa
   của sale giữ qua lần tải sau (#25). 111 test.
 - 2026-12-10: DB: WAL + chờ khóa; giữ 10 ngày dữ liệu ngày, ánh xạ giữ mãi + lịch sử
