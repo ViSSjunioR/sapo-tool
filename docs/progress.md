@@ -15,6 +15,9 @@ Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm 
    lên đầu.
 3. Tool 2 (`order_builder`, `tool2_create`) – thử 1 đơn thật.
 
+Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (decisions #22) → cần cờ
+`edited` trên `queue_orders` để lần "Tải dữ liệu" sau không tính lại và xóa chỉnh sửa.
+
 ## Câu hỏi mở
 - Máy nào làm máy chủ luôn bật?
 - Cột G/H/I trên sheet sao kê có được dùng để ghi mã đơn không?
