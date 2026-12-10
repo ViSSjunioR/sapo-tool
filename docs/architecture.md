@@ -65,7 +65,7 @@ FastAPI, đăng nhập bằng cookie phiên (`users`, mật khẩu scrypt; `pyth
 Logic sửa/duyệt nằm trong `core/sapo_tool/review.py`; tìm sản phẩm trong `search.py`.
 - `POST /api/login` · `POST /api/logout` · `GET /api/me`
 - `GET /api/day?date=` – dòng sao kê + trạng thái + số liệu ô
-- `POST /api/fetch` {date, sheet_link} – nút "Tải dữ liệu": chạy tool 1 nền; `GET /api/job`
+- `POST /api/fetch` {date, sheet_link, mode} – chạy tool 1 nền; mode `sheet` (nút "Cập nhật sao kê"), `orders` ("Tải đơn Sapo"), `all` ("Tải cả hai") (#27); `GET /api/job`
   để theo dõi (lỗi tiếng Việt: sheet, hết phiên Sapo, không có dòng tiền vào)
 - `GET /api/queue/{id}` – chi tiết: món, tồn, giá, đơn gốc cùng số tiền trong ngày
 - `POST /api/queue/{id}/source` · `PATCH /api/queue/{id}/lines/{pos}` {target_variant_id?,
@@ -77,7 +77,6 @@ Logic sửa/duyệt nằm trong `core/sapo_tool/review.py`; tìm sản phẩm tr
   · `POST /api/mappings` {source_variant_id, target_variant_id (0 = không có bên 165)} →
   `confirmed` và tính lại các dòng đang mở có món đó · `DELETE /api/mappings/{id}` ·
   `GET /api/mappings/recent`
-- `POST /api/fetch` nhận thêm `mode`: `all` | `sheet` | `orders` (#27)
 - `POST /api/create` {statement_keys, dry_run} – tool 2 chạy nền (#26); kết quả từng dòng
   trong `GET /api/job`
 
