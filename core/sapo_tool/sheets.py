@@ -96,6 +96,11 @@ def parse_statement_rows(
             problems.append(RowProblem(n, f"{where}giờ không đọc được: {time_text!r}"))
             continue
         if vn_date_of(t) != day:
+            if kind == "cash":
+                # The cash tab is typed by hand: a wrong date is a mistake, not old data.
+                problems.append(RowProblem(
+                    n, f"{where}ngày {vn_date_of(t):%d-%m-%Y} khác ngày đang xem "
+                    f"{day:%d-%m-%Y}, bỏ qua dòng này"))  # fmt: skip
             continue
         picked.append((n, t, amount, _cell(row, i_desc), _cell(row, i_status)))
     return make_statement_lines(picked, kind), problems

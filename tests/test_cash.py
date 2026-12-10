@@ -42,10 +42,12 @@ def test_cash_time_and_rows():
         ["1", "9:15", "chị Lan", "", "26,000", "Chưa tạo"],
         ["2", "", "khách lẻ", "", "30000", ""],
         ["3", "sáng", "?", "", "10000", ""],
+        ["4", "02-12-2026 12:16:34", "nhầm ngày", "", "270,000.00", ""],
     ]
     lines, problems = parse_statement_rows(values, DAY, cols, "cash")
     assert [(x.amount, x.kind) for x in lines] == [(26000, "cash"), (30000, "cash")]
     assert problems[0].row == 4 and "Tab Tiền mặt" in problems[0].message
+    assert problems[1].row == 5 and "ngày 02-12-2026 khác ngày đang xem 10-12-2026" in problems[1].message
     # A transfer line with the same time/amount/text has another key.
     full = [["1", "10-12-2026 09:15:00", "chị Lan", "", "26,000", ""]]
     (t,), _ = parse_statement_rows(full, DAY, cols)
