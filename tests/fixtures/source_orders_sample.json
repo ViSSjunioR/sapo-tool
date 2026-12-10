@@ -1,0 +1,2582 @@
+[
+ {
+  "id": 1097795132,
+  "code": "SON1177930",
+  "created_on": "2026-12-08T01:58:29Z",
+  "status": "completed",
+  "return_status": "returned",
+  "total": 22000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 22000.0,
+    "paid_amount": 22000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T01:58:29Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 74287333,
+    "product_name": "Mắm Long Hải nút đỏ chai 1l",
+    "variant_name": "Mắm Long Hải nút đỏ chai 1l",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 22000,
+    "line_amount": 22000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097799958,
+  "code": "SON1177946",
+  "created_on": "2026-12-08T02:15:55Z",
+  "status": "completed",
+  "return_status": "returned",
+  "total": 14000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 14000.0,
+    "paid_amount": 20000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T02:15:55Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 212460534,
+    "product_name": "Hộp lưỡi lam Gillette 10+1",
+    "variant_name": "Hộp lưỡi lam Gillette 10+1",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 14000,
+    "line_amount": 14000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097806580,
+  "code": "SON1177969",
+  "created_on": "2026-12-08T02:39:10Z",
+  "status": "cancelled",
+  "return_status": "unreturned",
+  "total": 1643000,
+  "prepayments": [],
+  "order_line_items": [
+   {
+    "variant_id": 448374150,
+    "product_name": "Kẹp bướm fle office 41mm",
+    "variant_name": "Kẹp bướm fle office 41mm - Hộp",
+    "unit": "Hộp",
+    "quantity": 1.0,
+    "price": 65000,
+    "line_amount": 65000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 24.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 442312525,
+    "product_name": "Kẹp giấy màu 25mm PO-BC-251",
+    "variant_name": "Hộp 48c Kẹp giấy màu 25mm PO-BC-251",
+    "unit": "Hộp 48c",
+    "quantity": 1.0,
+    "price": 50000,
+    "line_amount": 50000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 48.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 423225009,
+    "product_name": "Găng tay túi bóng tự huỷ sinh học Fresh",
+    "variant_name": "Găng tay túi bóng tự huỷ sinh học Fresh",
+    "unit": "Hộp",
+    "quantity": 10.0,
+    "price": 10000,
+    "line_amount": 100000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 122830531,
+    "product_name": "Hộp 50c Khẩu trang y tế Hoàng anh",
+    "variant_name": "Hộp 50c Khẩu trang y tế Hoàng anh",
+    "unit": "túi",
+    "quantity": 5.0,
+    "price": 30000,
+    "line_amount": 150000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 97346933,
+    "product_name": "Túi bóng đen rẻ",
+    "variant_name": "1 kg Túi bóng đen rẻ",
+    "unit": "1kg",
+    "quantity": 2.0,
+    "price": 32000,
+    "line_amount": 64000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 94962532,
+    "product_name": "Nước lau sàn Gift Lily 1L",
+    "variant_name": "Nước lau sàn Gift Lily 1L",
+    "unit": "chai",
+    "quantity": 12.0,
+    "price": 27000,
+    "line_amount": 324000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 142941703,
+    "product_name": "Nước rửa chén Sunlight thiên nhiên lô hội chai 750g",
+    "variant_name": "Nước rửa chén Sunlight thiên nhiên lô hội chai 750g",
+    "unit": "chai",
+    "quantity": 10.0,
+    "price": 31000,
+    "line_amount": 310000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 246636698,
+    "product_name": "Giấy vệ sinh công nghiệp Linh an 700g",
+    "variant_name": "Giấy vệ sinh công nghiệp Linh an 700g",
+    "unit": "cuộn",
+    "quantity": 20.0,
+    "price": 29000,
+    "line_amount": 580000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097811768,
+  "code": "SON1177984",
+  "created_on": "2026-12-08T02:57:23Z",
+  "status": "cancelled",
+  "return_status": "unreturned",
+  "total": 88000,
+  "prepayments": [],
+  "order_line_items": [
+   {
+    "variant_id": 453767481,
+    "product_name": "Bút nhớ dong Joyko xanh dương JK872",
+    "variant_name": "Bút nhớ dong Joyko xanh dương JK872",
+    "unit": "Chiếc",
+    "quantity": 1.0,
+    "price": 6000,
+    "line_amount": 6000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 453767473,
+    "product_name": "Bút nhớ dòng joyko JK872 vàng",
+    "variant_name": "Bút nhớ dòng joyko JK872 vàng",
+    "unit": "Chiếc",
+    "quantity": 1.0,
+    "price": 6000,
+    "line_amount": 6000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 453767454,
+    "product_name": "Bút nhớ dòng joyko xanh lá",
+    "variant_name": "Bút nhớ dòng joyko xanh lá",
+    "unit": "Chiếc",
+    "quantity": 1.0,
+    "price": 6000,
+    "line_amount": 6000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 442519816,
+    "product_name": "Giấy bìa màu A4 Nova",
+    "variant_name": "Tập 100 tờ Giấy bìa màu A4 Nova",
+    "unit": "Tập 100 tờ",
+    "quantity": 1.0,
+    "price": 70000,
+    "line_amount": 70000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 100.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097877635,
+  "code": "SON1178105",
+  "created_on": "2026-12-08T06:54:32Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 0,
+  "prepayments": [],
+  "order_line_items": [
+   {
+    "variant_id": 132489989,
+    "product_name": "Đá viên",
+    "variant_name": "Đá viên",
+    "unit": "túi",
+    "quantity": 0.5,
+    "price": 10000,
+    "line_amount": 0.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 5000.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097887622,
+  "code": "SON1178116",
+  "created_on": "2026-12-08T07:31:26Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 254000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 254000.0,
+    "paid_amount": 254000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T07:31:26Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 43499591,
+    "product_name": "Thuốc lá Thăng Long",
+    "variant_name": "Thăng Long - mềm",
+    "unit": "bao",
+    "quantity": 2.0,
+    "price": 15000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 5780453,
+    "product_name": "Kẹo Skittles Hương trái cây 15g",
+    "variant_name": "Kẹo Skittles Hương trái cây 15g",
+    "unit": "gói",
+    "quantity": 3.0,
+    "price": 5000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 293143624,
+    "product_name": "Tất nam nữ cổ ngắn",
+    "variant_name": "Tất nam nữ cổ ngắn",
+    "unit": "Đôi",
+    "quantity": 2.0,
+    "price": 10000,
+    "line_amount": 20000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 95824310,
+    "product_name": "Mứt dừa Thanh điệp",
+    "variant_name": "Mứt dừa Thanh điệp",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 34000,
+    "line_amount": 34000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 76432002,
+    "product_name": "Snack que Akiko vị cafe moka gói 160g",
+    "variant_name": "Snack que Akiko vị cafe moka gói 160g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 15000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 447171579,
+    "product_name": "Bánh ốc quế Cleopart gói 300g",
+    "variant_name": "Bánh ốc quế Cleopart gói 300g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 35000,
+    "line_amount": 35000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 423741108,
+    "product_name": "Bánh quy kẹp mứt hương vị hoa quả Mix vị Risen gói 350g",
+    "variant_name": "Bánh quy kẹp mứt hương vị hoa quả Mix vị Risen gói 350g",
+    "unit": "Gói",
+    "quantity": 1.0,
+    "price": 50000,
+    "line_amount": 50000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 77482657,
+    "product_name": "Kẹo dừa lá dứa Thanh Bạch 300g",
+    "variant_name": "Kẹo dừa lá dứa Thanh Bạch 300g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 25000,
+    "line_amount": 25000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": null,
+    "product_name": null,
+    "variant_name": null,
+    "unit": "",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097934265,
+  "code": "SON1178264",
+  "created_on": "2026-12-08T10:06:02Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 531200,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 531200.0,
+    "paid_amount": 531200.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T10:06:02Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 449815746,
+    "product_name": "Bịch 50c Tô giấy nâu 750ml",
+    "variant_name": "Bịch 50c Tô giấy nâu 750ml",
+    "unit": "bịch",
+    "quantity": 1.0,
+    "price": 60000,
+    "line_amount": 60000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 460318255,
+    "product_name": "Tô 2 tai trái cây",
+    "variant_name": "Tô 2 tai trái cây",
+    "unit": "Chiếc",
+    "quantity": 1.0,
+    "price": 38000,
+    "line_amount": 38000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 461352298,
+    "product_name": "Khăn lau tay hình lá",
+    "variant_name": "Khăn lau tay hình lá",
+    "unit": "cái",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 332485923,
+    "product_name": "Áo lót ngực Haneidai",
+    "variant_name": "Áo lót ngực Haneidai",
+    "unit": "Chiếc",
+    "quantity": 1.0,
+    "price": 65000,
+    "line_amount": 65000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 97346831,
+    "product_name": "Túi bóng kính 100g",
+    "variant_name": "1 lạng Túi bóng kính",
+    "unit": "lạng",
+    "quantity": 0.7,
+    "price": 6000,
+    "line_amount": 4200.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 97346640,
+    "product_name": "Túi bóng",
+    "variant_name": "1 kg Túi bóng",
+    "unit": "túi 1kg",
+    "quantity": 1.0,
+    "price": 50000,
+    "line_amount": 50000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 91103863,
+    "product_name": "Sữa chua uống Tiệt trùng Yocha vị dâu 170ml",
+    "variant_name": "Lốc 4h Sữa chua uống Tiệt trùng Yo Mocha vị dâu 170ml",
+    "unit": "Lốc 4h",
+    "quantity": 2.0,
+    "price": 25000,
+    "line_amount": 50000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 47309797,
+    "product_name": "Miến dong sạch Xuân Tú (túi 500g)",
+    "variant_name": "Miến dong sạch Xuân Tú (túi 500g)",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 35000,
+    "line_amount": 35000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 115512884,
+    "product_name": "Nấm hương 10k (33g)",
+    "variant_name": "Nấm hương 30k (100g)",
+    "unit": "30k (100g)",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 3.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 59371811,
+    "product_name": "Củ cải khô",
+    "variant_name": "Củ cải khô 100g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 12000,
+    "line_amount": 12000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 94637551,
+    "product_name": "Thun buộc tóc",
+    "variant_name": "Chun buộc tóc 15k",
+    "unit": "Thun buộc tóc 15k",
+    "quantity": 1.0,
+    "price": 15000,
+    "line_amount": 15000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 3.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 309119920,
+    "product_name": "Bột canh I-ốt Hải châu gói 180g",
+    "variant_name": "Bột canh I-ốt Hải châu gói 180g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 4000,
+    "line_amount": 4000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 195640732,
+    "product_name": "Bánh đa nem Bảo ngọc",
+    "variant_name": "Bánh đa nem Bảo ngọc",
+    "unit": null,
+    "quantity": 5.0,
+    "price": 8000,
+    "line_amount": 40000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 74287333,
+    "product_name": "Mắm Long Hải nút đỏ chai 1l",
+    "variant_name": "Mắm Long Hải nút đỏ chai 1l",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 22000,
+    "line_amount": 22000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 66349728,
+    "product_name": "Mì chính Ajinomoto gói 1kg",
+    "variant_name": "Mì chính Ajinomoto gói 1kg",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 68000,
+    "line_amount": 68000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 101008683,
+    "product_name": "Mộc nhĩ",
+    "variant_name": "Mộc nhĩ  200g",
+    "unit": "200g",
+    "quantity": 1.0,
+    "price": 28000,
+    "line_amount": 28000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 2.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097949314,
+  "code": "SON1178314",
+  "created_on": "2026-12-08T10:50:13Z",
+  "status": "completed",
+  "return_status": "partial",
+  "total": 342000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 342000.0,
+    "paid_amount": 342000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T10:50:13Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 426525585,
+    "product_name": "Kẹo mút sữa Mikita xoắn",
+    "variant_name": "Kẹo mút sữa Mikita xoắn - Hộp 50pcs",
+    "unit": "Hộp 50pcs",
+    "quantity": 2.0,
+    "price": 85000,
+    "line_amount": 170000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 50.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 384226366,
+    "product_name": "Bánh Richy Karo bơ trứng giòn gói 270g",
+    "variant_name": "Bánh Richy Karo bơ trứng giòn gói 270g",
+    "unit": "Gói",
+    "quantity": 2.0,
+    "price": 32000,
+    "line_amount": 64000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 116730539,
+    "product_name": "Bánh Sandochi nhân sữa chua Bảo minh 20g",
+    "variant_name": "Túi 10 chiếc Bánh Sandochi nhân sữa chua Bảo minh 20g",
+    "unit": "Túi 10 chiếc",
+    "quantity": 1.0,
+    "price": 54000,
+    "line_amount": 54000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 116732581,
+    "product_name": "Bánh Sandochi nhân phô mai Bảo minh 20g",
+    "variant_name": "Túi 10 chiếc Bánh Sandochi nhân phô mai Bảo minh 20g",
+    "unit": "Túi 10 chiếc",
+    "quantity": 1.0,
+    "price": 54000,
+    "line_amount": 54000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1097990926,
+  "code": "SON1178483",
+  "created_on": "2026-12-08T13:02:33Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 162000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 160000.0,
+    "paid_amount": 160000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:02:33Z"
+   },
+   {
+    "payment_method_id": 203196,
+    "amount": 2000.0,
+    "paid_amount": 2000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:02:33Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 425364061,
+    "product_name": "Lăn khử mùi trắng da Enchanteur Glamour (cam) 50ml",
+    "variant_name": "Lăn khử mùi trắng da Enchanteur Glamour (cam) 50ml",
+    "unit": "Chai",
+    "quantity": 1.0,
+    "price": 70000,
+    "line_amount": 70000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 113877694,
+    "product_name": "Giấy ăn Misuchin Việt Nga 0.5kg",
+    "variant_name": "Giấy ăn Misuchin Việt Nga 0.5kg",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 20000,
+    "line_amount": 20000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 293143624,
+    "product_name": "Tất nam nữ cổ ngắn",
+    "variant_name": "Tất nam nữ cổ ngắn",
+    "unit": "Đôi",
+    "quantity": 3.0,
+    "price": 10000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 293143533,
+    "product_name": "Tất nam nữ cổ cao",
+    "variant_name": "Tất nam nữ cổ cao",
+    "unit": "Đôi",
+    "quantity": 1.0,
+    "price": 12000,
+    "line_amount": 12000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 447986856,
+    "product_name": "Kẹo cà phê đá Fin-Da gói 84g",
+    "variant_name": "Kẹo cà phê đá Fin-Da gói 84g",
+    "unit": "gói",
+    "quantity": 2.0,
+    "price": 15000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098005427,
+  "code": "SON1178518",
+  "created_on": "2026-12-08T13:46:32Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 427000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 427000.0,
+    "paid_amount": 427000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:46:32Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 75064905,
+    "product_name": "Sữa tươi Vinamilk 100% có đường 110ml",
+    "variant_name": "Thùng 48 hộp Sữa tươi Vinamilk 100% có đường 110ml",
+    "unit": "thùng 48 hộp",
+    "quantity": 1.0,
+    "price": 250000,
+    "line_amount": 250000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 48.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 125795450,
+    "product_name": "Xà phòng Enchanteur Magic ( xanh) 90g",
+    "variant_name": "Xà phòng Enchanteur Magic ( xanh) 90g",
+    "unit": "bánh",
+    "quantity": 1.0,
+    "price": 17000,
+    "line_amount": 17000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 303293104,
+    "product_name": "Dầu gội Pantene Suôn mượt óng ả chai 650g",
+    "variant_name": "Dầu gội Pantene Suôn mượt óng ả chai 650g",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 160000,
+    "line_amount": 160000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098005629,
+  "code": "SON1178519",
+  "created_on": "2026-12-08T13:47:09Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 141000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 141000.0,
+    "paid_amount": 141000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:47:09Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 76096828,
+    "product_name": "Thạch rau câu Long Hải tổng hợp túi 910g",
+    "variant_name": "Thạch rau câu Long Hải tổng hợp túi 910g",
+    "unit": "túi",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 64913031,
+    "product_name": "OREO",
+    "variant_name": "Bánh Oreo Original hộp giấy 342g",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 43000,
+    "line_amount": 43000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 122948499,
+    "product_name": "Gel rửa mặt Hazeline Matcha tràm trà 100g",
+    "variant_name": "Gel rửa mặt Hazeline Matcha tràm trà 100g",
+    "unit": "tuýp",
+    "quantity": 1.0,
+    "price": 50000,
+    "line_amount": 50000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 97029415,
+    "product_name": "Mì Gấu đỏ Gà sợi phở 63g",
+    "variant_name": "Mì Gấu đỏ Gà sợi phở 63g",
+    "unit": "gói",
+    "quantity": 2.0,
+    "price": 3000,
+    "line_amount": 6000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 259892130,
+    "product_name": "Cháo bí đỏ alpha vị gà (gạo tú lệ)gói 50g",
+    "variant_name": "Cháo bí đỏ alpha vị gà (gạo tú lệ)gói 50g",
+    "unit": "gói",
+    "quantity": 2.0,
+    "price": 6000,
+    "line_amount": 12000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098008080,
+  "code": "SON1178526",
+  "created_on": "2026-12-08T13:54:54Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 719000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 500000.0,
+    "paid_amount": 500000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:54:54Z"
+   },
+   {
+    "payment_method_id": 3666001,
+    "amount": 162000.0,
+    "paid_amount": 162000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:54:54Z"
+   },
+   {
+    "payment_method_id": 203196,
+    "amount": 57000.0,
+    "paid_amount": 57000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:54:54Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 101318950,
+    "product_name": "Mì dinh dưỡng Omachi xốt bò hầm 80g",
+    "variant_name": "Thùng 30g Mì dinh dưỡng Omachi xốt bò hầm 81g",
+    "unit": "Thùng 30g",
+    "quantity": 1.0,
+    "price": 240000,
+    "line_amount": 240000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 30.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 320369808,
+    "product_name": "Bánh gạo one one vị bò nướng 200g",
+    "variant_name": "Bánh gạo one one vị bò nướng 200g",
+    "unit": "Gói",
+    "quantity": 1.0,
+    "price": 26000,
+    "line_amount": 26000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 129257329,
+    "product_name": "Sữa chua Vinamilk ít đường hộp 100g",
+    "variant_name": "Lốc 4h Sữa chua Vinamilk ít đường hộp 100g",
+    "unit": "Lốc 4h",
+    "quantity": 3.0,
+    "price": 24000,
+    "line_amount": 72000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 233808301,
+    "product_name": "Sữa chua uống Probi Happi ít đường vị lựu chai 130ml",
+    "variant_name": "Lốc 4c Sữa chua uống Probi Happi ít đường vị lựu chai 130ml",
+    "unit": "Lốc 4c",
+    "quantity": 1.0,
+    "price": 36000,
+    "line_amount": 36000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 368259629,
+    "product_name": "Sữa chua uống Probi ít đường hương đào 130ml",
+    "variant_name": "Lốc 4h Sữa chua uống Probi ít đường hương đào 130ml",
+    "unit": "Lốc 4h",
+    "quantity": 1.0,
+    "price": 32000,
+    "line_amount": 32000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 112905188,
+    "product_name": "Sữa chua uống Probi Việt quất chai 130ml",
+    "variant_name": "Lốc 4h Sữa chua uống Probi Việt quất chai 130ml",
+    "unit": "Lốc 4h",
+    "quantity": 1.0,
+    "price": 32000,
+    "line_amount": 32000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 373073405,
+    "product_name": "Sữa chua uống men sống không đường 130ml",
+    "variant_name": "Lốc 4c Sữa chua uống Probi không đường 130ml",
+    "unit": "Lốc 4c",
+    "quantity": 1.0,
+    "price": 31000,
+    "line_amount": 31000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 448376659,
+    "product_name": "Sữa tắm Lifebuoy Sữa gạo mật ong dưỡng ẩm chai 800g",
+    "variant_name": "Sữa tắm Lifebuoy Sữa gạo mật ong dưỡng ẩm chai 800g",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 145000,
+    "line_amount": 145000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 79286582,
+    "product_name": "Sáp thơm khử mùi Ambipur hương hoa hồng 180g",
+    "variant_name": "Sáp thơm khử mùi Ambipur hương hoa hồng 180g",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 50000,
+    "line_amount": 50000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 437600344,
+    "product_name": "Sáp thơm Ambi pur hương cam chanh 180g",
+    "variant_name": "Sáp thơm Ambi pur hương cam chanh 180g",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 55000,
+    "line_amount": 55000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098008594,
+  "code": "SON1178530",
+  "created_on": "2026-12-08T13:56:36Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 42000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 42000.0,
+    "paid_amount": 42000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T13:56:36Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 452278897,
+    "product_name": "Trà xanh C2 vị chanh chai 355ml (mới)",
+    "variant_name": "Trà xanh C2 vị chanh chai 355ml (mới)",
+    "unit": "Chai",
+    "quantity": 1.0,
+    "price": 7000,
+    "line_amount": 7000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 72204645,
+    "product_name": "BVS Laurier super Slimguard siêu mỏng bảo vệ 30cm 8 miếng",
+    "variant_name": "BVS Laurier super Slimguard siêu mỏng bảo vệ 30cm 8 miếng",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 35000,
+    "line_amount": 35000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098009742,
+  "code": "SON1178533",
+  "created_on": "2026-12-08T14:00:17Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 130000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 130000.0,
+    "paid_amount": 130000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:00:17Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 389495601,
+    "product_name": "DDVS Dạ Hương chăm sóc toàn diện (xanh dương) chai 100ml",
+    "variant_name": "DDVS Dạ Hương chăm sóc toàn diện (xanh dương) chai 100ml",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 42000,
+    "line_amount": 42000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 75212812,
+    "product_name": "Sữa tươi Vinamilk 100% không đường 180ml",
+    "variant_name": "Lốc 4 hộp Sữa tươi Vinamilk 100% không đường 180ml",
+    "unit": "lốc 4 hộp",
+    "quantity": 1.0,
+    "price": 33000,
+    "line_amount": 33000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 461800818,
+    "product_name": "Bánh xốp phủ socola Nestle Milo hộp 148,8g (8 thanh x 18,6g)",
+    "variant_name": "Bánh xốp phủ socola Nestle Milo hộp 148,8g (8 thanh x 18,6g)",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 55000,
+    "line_amount": 55000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098010218,
+  "code": "SON1178535",
+  "created_on": "2026-12-08T14:01:46Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 42000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 42000.0,
+    "paid_amount": 42000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:01:46Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 95979906,
+    "product_name": "Bánh xốp phủ socola sữa Kitkat 4F 35g",
+    "variant_name": "Bánh xốp phủ socola sữa Kitkat 4F 35g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 19000,
+    "line_amount": 19000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 335036420,
+    "product_name": "Bút mực nước HL-8088 màu xanh",
+    "variant_name": "Bút mực nước HL-8088",
+    "unit": "Chiếc",
+    "quantity": 2.0,
+    "price": 3000,
+    "line_amount": 6000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 444122202,
+    "product_name": "Xúc xích Ponnie thịt heo Big size vị bắp cây 120g",
+    "variant_name": "Xúc xích Ponnie thịt heo Big size vị bắp cây 120g",
+    "unit": "cái",
+    "quantity": 1.0,
+    "price": 14000,
+    "line_amount": 14000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 333970238,
+    "product_name": "Thước kẻ 20cm Renhe",
+    "variant_name": "Thước kẻ 20cm Renhe",
+    "unit": null,
+    "quantity": 1.0,
+    "price": 3000,
+    "line_amount": 3000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098010999,
+  "code": "SON1178538",
+  "created_on": "2026-12-08T14:04:08Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 101000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 101000.0,
+    "paid_amount": 101000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:04:08Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 235444329,
+    "product_name": "Bánh Tipo bông lan cuộn kem sữa chua việt quất 268g",
+    "variant_name": "Bánh Tipo bông lan cuộn kem sữa chua việt quất 268g",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 35000,
+    "line_amount": 35000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 75348994,
+    "product_name": "Bánh gạo Nhật IChi gói 180g",
+    "variant_name": "Bánh gạo Nhật IChi gói 180g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 27000,
+    "line_amount": 27000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 437376423,
+    "product_name": "Bánh cuộn Want want vị rong biển gói 170g",
+    "variant_name": "Bánh cuộn Want want vị rong biển gói 170g",
+    "unit": "Gói",
+    "quantity": 1.0,
+    "price": 22000,
+    "line_amount": 22000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 327951186,
+    "product_name": "Bento mực cay 22g (cam)",
+    "variant_name": "Bento mực cay 22g (cam)",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 17000,
+    "line_amount": 17000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098011115,
+  "code": "SON1178539",
+  "created_on": "2026-12-08T14:04:30Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 229000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 229000.0,
+    "paid_amount": 229000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:04:30Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 81399137,
+    "product_name": "Mì trộn tương đen Koreno 78g",
+    "variant_name": "Mì trộn tương đen Koreno Chajang 78g",
+    "unit": "gói",
+    "quantity": 2.0,
+    "price": 7000,
+    "line_amount": 14000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 69689732,
+    "product_name": "Sữa Mộc Châu dừa 110ml",
+    "variant_name": "Thùng 48 hộp Sữa Mộc Châu dừa 110ml",
+    "unit": "thùng 48h",
+    "quantity": 1.0,
+    "price": 215000,
+    "line_amount": 215000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 48.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098013576,
+  "code": "SON1178545",
+  "created_on": "2026-12-08T14:11:29Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 25000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 25000.0,
+    "paid_amount": 25000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:11:29Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 39879287,
+    "product_name": "Bia Hơi Hà Nội lon 500ml",
+    "variant_name": "Bia Hơi Hà Nội lon 500ml",
+    "unit": "lon",
+    "quantity": 1.0,
+    "price": 16000,
+    "line_amount": 16000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 293128754,
+    "product_name": "Trà xanh C2 hương ổi hồng chanh dây chai 455ml",
+    "variant_name": "Trà xanh C2 hương ổi hồng chanh dây chai 455ml",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 9000,
+    "line_amount": 9000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098015006,
+  "code": "SON1178546",
+  "created_on": "2026-12-08T14:16:04Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 133000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 133000.0,
+    "paid_amount": 133000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:16:04Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 76955658,
+    "product_name": "Thạch rau câu uống Kimiko Long Hải túi 990g",
+    "variant_name": "Thạch rau câu uống Kimiko Long Hải túi 990g",
+    "unit": "túi",
+    "quantity": 1.0,
+    "price": 40000,
+    "line_amount": 40000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 143217745,
+    "product_name": "Bánh trứng sữa mềm Belgi vị cốm dừa túi 230g",
+    "variant_name": "Bánh trứng sữa mềm Belgi vị cốm dừa túi 230g",
+    "unit": "túi",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 201291520,
+    "product_name": "Bắp tươi sấy ngọt Trương gia gói 150g",
+    "variant_name": "Bắp tươi sấy ngọt Trương gia gói 150g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 15000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 123195951,
+    "product_name": "Bim Oishi khoai tây siêu mỏng vị dưa leo 35g",
+    "variant_name": "Bịch 10 gói Bim Oishi khoai tây siêu mỏng vị dưa leo 35g",
+    "unit": "Bịch 10 gói",
+    "quantity": 1.0,
+    "price": 38000,
+    "line_amount": 38000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 49019298,
+    "product_name": "Bỏng đĩa",
+    "variant_name": "Bỏng đĩa",
+    "unit": "gói",
+    "quantity": 2.0,
+    "price": 5000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098015519,
+  "code": "SON1178548",
+  "created_on": "2026-12-08T14:17:50Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 167000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 167000.0,
+    "paid_amount": 167000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:17:50Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 453605957,
+    "product_name": "Sữa trái cây Kun hương xoài chanh dây hộp 180ml",
+    "variant_name": "Lốc 4h Sữa trái cây Kun hương xoài chanh dây hộp 180ml",
+    "unit": "Lốc 4h",
+    "quantity": 1.0,
+    "price": 25000,
+    "line_amount": 25000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 407181381,
+    "product_name": "Sữa trái cây Kun ổi hộp 180ml",
+    "variant_name": "Lốc 4hSữa trái cây Kun ổi hộp 180ml",
+    "unit": "lốc 4h",
+    "quantity": 1.0,
+    "price": 25000,
+    "line_amount": 25000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 447560076,
+    "product_name": "Sữa trái cây Kun hương nho có thạch hộp 170ml",
+    "variant_name": "Lốc 4h Sữa trái cây Kun hương nho có thạch hộp 170ml",
+    "unit": "Lốc 4h",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 314750532,
+    "product_name": "bánh tráng trộn vị gà quay 23g",
+    "variant_name": "bánh tráng trộn vị gà quay 23g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 5000,
+    "line_amount": 5000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 64435543,
+    "product_name": "Tiền vàng",
+    "variant_name": "Tiền vàng vuông",
+    "unit": "bịch",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 6178602,
+    "product_name": "kẹo gum",
+    "variant_name": "Kẹo Gummy Risen 350g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 48000,
+    "line_amount": 48000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 78000225,
+    "product_name": "đường  trắng 1kg",
+    "variant_name": "Đường trắng TL 1kg",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 24000,
+    "line_amount": 24000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098015590,
+  "code": "SON1178549",
+  "created_on": "2026-12-08T14:18:06Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 48000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 48000.0,
+    "paid_amount": 200000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:18:06Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 5066098,
+    "product_name": "Nước Dasani",
+    "variant_name": "Nước lọc Dasani 1.5l",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 303221691,
+    "product_name": "Bỏng ngũ cốc que Anh vũ",
+    "variant_name": "Bỏng ngũ cốc que Anh vũ",
+    "unit": "Gói",
+    "quantity": 1.0,
+    "price": 24000,
+    "line_amount": 24000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 118164763,
+    "product_name": "Nước gạo rang TH chai 300ml",
+    "variant_name": "Nước gạo rang TH chai 300ml",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 14000,
+    "line_amount": 14000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098016958,
+  "code": "SON1178550",
+  "created_on": "2026-12-08T14:22:24Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 382000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 382000.0,
+    "paid_amount": 382000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:22:24Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 6111971,
+    "product_name": "kem ly merino",
+    "variant_name": "Kem ly Merino Vani dâu 95ml",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 4402602,
+    "product_name": "kem ly merino",
+    "variant_name": "Kem ly Merino vani socola 95ml",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 4401862,
+    "product_name": "Kem ốc quế Merino",
+    "variant_name": "Kem ốc Merino super teen socola",
+    "unit": "cái",
+    "quantity": 1.0,
+    "price": 11000,
+    "line_amount": 11000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 4401861,
+    "product_name": "Kem ốc quế Merino",
+    "variant_name": "Kem ốc Merino super teen vani",
+    "unit": "chiếc",
+    "quantity": 1.0,
+    "price": 11000,
+    "line_amount": 11000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 160926275,
+    "product_name": "Kem Merino Xplus lõi xốt đậu đỏ",
+    "variant_name": "Kem Merino Xplus lõi xốt đậu đỏ",
+    "unit": "que",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 194286635,
+    "product_name": "Kem Merino X lõi xốt khoai môn",
+    "variant_name": "Kem Merino X lõi xốt khoai môn",
+    "unit": "Que",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 4402539,
+    "product_name": "kem merino X",
+    "variant_name": "kem merino kool trái cây rừng",
+    "unit": "que",
+    "quantity": 1.0,
+    "price": 9000,
+    "line_amount": 9000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 438807811,
+    "product_name": "Kem Mochi Merino khoai môn 40g",
+    "variant_name": "Kem Mochi Merino khoai môn 40g",
+    "unit": "chiếc",
+    "quantity": 6.0,
+    "price": 6000,
+    "line_amount": 36000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 112905188,
+    "product_name": "Sữa chua uống Probi Việt quất chai 130ml",
+    "variant_name": "Lốc 4h Sữa chua uống Probi Việt quất chai 130ml",
+    "unit": "Lốc 4h",
+    "quantity": 1.0,
+    "price": 32000,
+    "line_amount": 32000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 112905266,
+    "product_name": "Sữa chua uống Probi 130ml",
+    "variant_name": "Lốc 4c Sữa chua uống Probi đường 130ml",
+    "unit": "Lốc 4c",
+    "quantity": 1.0,
+    "price": 32000,
+    "line_amount": 32000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 429890930,
+    "product_name": "Kẹo nhai Mentos cầu vồng hương trái cây hỗn hợp gói 240g (24 thỏi)",
+    "variant_name": "Kẹo nhai Mentos cầu vồng hương trái cây hỗn hợp gói 240g (24 thỏi)",
+    "unit": "Gói",
+    "quantity": 1.0,
+    "price": 43000,
+    "line_amount": 43000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 69496646,
+    "product_name": "Bánh xốp Socola Nabati 20g",
+    "variant_name": "Bịch 10 gói Bánh xốp Socola Nabati 20g",
+    "unit": "bịch 10 gói",
+    "quantity": 3.0,
+    "price": 20000,
+    "line_amount": 60000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 69496050,
+    "product_name": "Bánh xốp phô mai Nabati 20g",
+    "variant_name": "Bịch 10 gói Bánh xốp phô mai Nabati 20g",
+    "unit": "Bịch 10 gói",
+    "quantity": 1.0,
+    "price": 20000,
+    "line_amount": 20000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 10.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 5087092,
+    "product_name": "Milkiss - miz",
+    "variant_name": "Bánh ăn sáng Miz Orion hộp 54g",
+    "unit": "hộp",
+    "quantity": 2.0,
+    "price": 10000,
+    "line_amount": 20000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 25227008,
+    "product_name": "Mentos",
+    "variant_name": "Kẹo Mentos cầu vồng thỏi 29,7g",
+    "unit": "thỏi",
+    "quantity": 3.0,
+    "price": 5000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 75069340,
+    "product_name": "Bánh đậu xanh Hòa An hộp 200g",
+    "variant_name": "Bánh đậu xanh Hòa An hộp 200g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 23000,
+    "line_amount": 23000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 143217745,
+    "product_name": "Bánh trứng sữa mềm Belgi vị cốm dừa túi 230g",
+    "variant_name": "Bánh trứng sữa mềm Belgi vị cốm dừa túi 230g",
+    "unit": "túi",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098017828,
+  "code": "SON1178551",
+  "created_on": "2026-12-08T14:25:29Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 140000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 140000.0,
+    "paid_amount": 150000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:25:29Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 69511300,
+    "product_name": "Sữa lúa mạch Milo Active Go 180ml",
+    "variant_name": "Lốc 4h Sữa lúa mạch Milo Active Go 180ml",
+    "unit": "lốc 4h",
+    "quantity": 3.0,
+    "price": 31000,
+    "line_amount": 93000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 4.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 12851938,
+    "product_name": "Trà Dr Thanh 350ml",
+    "variant_name": "Trà thảo mộc Dr Thanh 350ml",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 74090764,
+    "product_name": "Nước tăng lực Redbull 250ml",
+    "variant_name": "Nước tăng lực Redbull 250ml",
+    "unit": "lon",
+    "quantity": 1.0,
+    "price": 14000,
+    "line_amount": 14000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 93970534,
+    "product_name": "Kem ly vàng Bình dương",
+    "variant_name": "Kem ly vàng Bình dương",
+    "unit": "ly",
+    "quantity": 4.0,
+    "price": 5000,
+    "line_amount": 20000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 94739876,
+    "product_name": "Bịch 10 chiếc Đĩa dùng 1 lần 183",
+    "variant_name": "Bịch 10 chiếc Đĩa dùng 1 lần 183",
+    "unit": "chục",
+    "quantity": 0.5,
+    "price": 6000,
+    "line_amount": 3000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098018751,
+  "code": "SON1178552",
+  "created_on": "2026-12-08T14:28:33Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 1560000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 1560000.0,
+    "paid_amount": 1560000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:28:33Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 37605237,
+    "product_name": "Dầu ăn Meizan",
+    "variant_name": "Dầu ăn Meizan gold 5l",
+    "unit": "Can",
+    "quantity": 2.0,
+    "price": 225000,
+    "line_amount": 450000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 430208180,
+    "product_name": "Giấy ăn Hàng không Aviprint gói 1kg",
+    "variant_name": "Giấy ăn Hàng không Aviprint gói 1kg",
+    "unit": "Gói",
+    "quantity": 2.0,
+    "price": 48000,
+    "line_amount": 96000.0,
+    "is_packsize": false,
+    "pack_size_quantity": 0.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 453129533,
+    "product_name": "Đũa mâm 3in1",
+    "variant_name": "Đũa mâm 3in1",
+    "unit": "mâm",
+    "quantity": 40.0,
+    "price": 5000,
+    "line_amount": 200000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 211868803,
+    "product_name": "Nước rửa chén Sunlight chanh 100 can 3.6kg",
+    "variant_name": "Nước rửa chén Sunlight chanh 100 can 3.6kg",
+    "unit": "can",
+    "quantity": 1.0,
+    "price": 88000,
+    "line_amount": 88000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 26582964,
+    "product_name": "Dấm tràng an",
+    "variant_name": "Dấm tràng an 450ml",
+    "unit": "chai",
+    "quantity": 3.0,
+    "price": 3000,
+    "line_amount": 9000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 4242505,
+    "product_name": "Dấm trắng Trung Thành chai 500ml",
+    "variant_name": "Dấm trắng Trung Thành chai 500ml",
+    "unit": "chai",
+    "quantity": 2.0,
+    "price": 14000,
+    "line_amount": 28000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 154428915,
+    "product_name": "Dầu hào Maggi chai 1.2kg",
+    "variant_name": "Dầu hào Maggi chai 1.2kg",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 69000,
+    "line_amount": 69000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 74287333,
+    "product_name": "Mắm Long Hải nút đỏ chai 1l",
+    "variant_name": "Mắm Long Hải nút đỏ chai 1l",
+    "unit": "chai",
+    "quantity": 2.0,
+    "price": 22000,
+    "line_amount": 44000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 168156998,
+    "product_name": "Tương ớt Chinsu chai 1kg",
+    "variant_name": "Tương ớt Chinsu chai 1kg",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 52000,
+    "line_amount": 52000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 114013310,
+    "product_name": "Nước mắm Nam ngư cá cơm tươi ngon chai 900ml",
+    "variant_name": "Nước mắm Nam ngư cá cơm tươi ngon chai 900ml",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 55000,
+    "line_amount": 55000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 84788734,
+    "product_name": "Nước mắm Nam ngư cá cơm tươi ngon 750ml",
+    "variant_name": "Nước mắm Nam ngư cá cơm tươi ngon 750ml",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 47000,
+    "line_amount": 47000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 66349728,
+    "product_name": "Mì chính Ajinomoto gói 1kg",
+    "variant_name": "Mì chính Ajinomoto gói 1kg",
+    "unit": "gói",
+    "quantity": 2.0,
+    "price": 68000,
+    "line_amount": 136000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 282160263,
+    "product_name": "Hạt nêm Chinsu ngọt tôm thơm thịt gói 1.8kg",
+    "variant_name": "Hạt nêm Chinsu ngọt tôm thơm thịt gói 1.8kg",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 78000,
+    "line_amount": 78000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 74339898,
+    "product_name": "Muối trắng Hạt to TB 1kg",
+    "variant_name": "Muối trắng Hạt to TB 1kg",
+    "unit": "gói",
+    "quantity": 3.0,
+    "price": 5000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 116336129,
+    "product_name": "Vừng rang",
+    "variant_name": "Vừng rang 100g",
+    "unit": "100g",
+    "quantity": 1.0,
+    "price": 10000,
+    "line_amount": 10000.0,
+    "is_packsize": true,
+    "pack_size_quantity": 2.0,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 42821240,
+    "product_name": "hạt tiêu",
+    "variant_name": "Hạt tiêu 50g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 15000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 20183575,
+    "product_name": "Bọc Ringo",
+    "variant_name": "Bọc thực phẩm Ringo",
+    "unit": "hộp",
+    "quantity": 2.0,
+    "price": 70000,
+    "line_amount": 140000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 309119920,
+    "product_name": "Bột canh I-ốt Hải châu gói 180g",
+    "variant_name": "Bột canh I-ốt Hải châu gói 180g",
+    "unit": "gói",
+    "quantity": 7.0,
+    "price": 4000,
+    "line_amount": 28000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098019989,
+  "code": "SON1178553",
+  "created_on": "2026-12-08T14:33:10Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 61000,
+  "prepayments": [
+   {
+    "payment_method_id": 203194,
+    "amount": 60000.0,
+    "paid_amount": 60000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:33:10Z"
+   },
+   {
+    "payment_method_id": 203196,
+    "amount": 1000.0,
+    "paid_amount": 1000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:33:10Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 103987478,
+    "product_name": "Creamer đặc có đường Tài lộc 1.284kg",
+    "variant_name": "Creamer đặc có đường Tài lộc 1.284kg",
+    "unit": "hộp",
+    "quantity": 1.0,
+    "price": 50000,
+    "line_amount": 50000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 4401861,
+    "product_name": "Kem ốc quế Merino",
+    "variant_name": "Kem ốc Merino super teen vani",
+    "unit": "chiếc",
+    "quantity": 1.0,
+    "price": 11000,
+    "line_amount": 11000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098021974,
+  "code": "SON1178554",
+  "created_on": "2026-12-08T14:40:25Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 235000,
+  "prepayments": [
+   {
+    "payment_method_id": 3666001,
+    "amount": 235000.0,
+    "paid_amount": 235000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:40:25Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 75348994,
+    "product_name": "Bánh gạo Nhật IChi gói 180g",
+    "variant_name": "Bánh gạo Nhật IChi gói 180g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 27000,
+    "line_amount": 27000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 80968529,
+    "product_name": "Nước khoáng Lavie chai 350ml",
+    "variant_name": "Nước khoáng Lavie chai 350ml",
+    "unit": "chai",
+    "quantity": 5.0,
+    "price": 4000,
+    "line_amount": 20000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 31420419,
+    "product_name": "Hướng dương vị",
+    "variant_name": "Hướng dương óc chó Hải Anh 500g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 40000,
+    "line_amount": 40000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 189419995,
+    "product_name": "Kẹo thạch Suso trà sữa trân châu dài gói 780g",
+    "variant_name": "Kẹo thạch Suso trà sữa trân châu dài gói 780g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 35000,
+    "line_amount": 35000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 69130998,
+    "product_name": "Bánh gạo One One phô mai ngô 160g",
+    "variant_name": "Bánh gạo One One phô mai ngô 160g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 30000,
+    "line_amount": 30000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 96417050,
+    "product_name": "Thạch sữa chua Long hải túi 972g",
+    "variant_name": "Thạch sữa chua Long hải túi 972g",
+    "unit": "túi",
+    "quantity": 1.0,
+    "price": 36000,
+    "line_amount": 36000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 76025657,
+    "product_name": "Snack que Akiko vị sữa dừa 160g",
+    "variant_name": "Snack que Akiko vị sữa dừa 160g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 15000,
+    "line_amount": 15000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 43499589,
+    "product_name": "Thuốc lá Thăng Long",
+    "variant_name": "Thăng Long - cứng",
+    "unit": "bao",
+    "quantity": 2.0,
+    "price": 16000,
+    "line_amount": 32000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098022995,
+  "code": "SON1178555",
+  "created_on": "2026-12-08T14:43:59Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 30000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 30000.0,
+    "paid_amount": 30000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:43:59Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 43499589,
+    "product_name": "Thuốc lá Thăng Long",
+    "variant_name": "Thăng Long - cứng",
+    "unit": "bao",
+    "quantity": 1.0,
+    "price": 16000,
+    "line_amount": 16000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 74090764,
+    "product_name": "Nước tăng lực Redbull 250ml",
+    "variant_name": "Nước tăng lực Redbull 250ml",
+    "unit": "lon",
+    "quantity": 1.0,
+    "price": 14000,
+    "line_amount": 14000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ },
+ {
+  "id": 1098023676,
+  "code": "SON1178556",
+  "created_on": "2026-12-08T14:46:34Z",
+  "status": "completed",
+  "return_status": "unreturned",
+  "total": 110000,
+  "prepayments": [
+   {
+    "payment_method_id": 203193,
+    "amount": 110000.0,
+    "paid_amount": 110000.0,
+    "status": "active",
+    "type": "normal",
+    "paid_on": "2026-12-08T14:46:34Z"
+   }
+  ],
+  "order_line_items": [
+   {
+    "variant_id": 90053138,
+    "product_name": "Thuốc lá 555 Việt nam",
+    "variant_name": "Thuốc lá 555 dài",
+    "unit": "bao",
+    "quantity": 1.0,
+    "price": 40000,
+    "line_amount": 40000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 143693948,
+    "product_name": "Bim Poca vị Mực lăn muối ớt 70g",
+    "variant_name": "Bim Poca vị Mực lăn muối ớt 70g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 9000,
+    "line_amount": 9000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 249660973,
+    "product_name": "Snack Poca bắp ngọt xóc bơ 60g",
+    "variant_name": "Snack Poca bắp ngọt xóc bơ 60g",
+    "unit": "gói",
+    "quantity": 1.0,
+    "price": 9000,
+    "line_amount": 9000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   },
+   {
+    "variant_id": 168156998,
+    "product_name": "Tương ớt Chinsu chai 1kg",
+    "variant_name": "Tương ớt Chinsu chai 1kg",
+    "unit": "chai",
+    "quantity": 1.0,
+    "price": 52000,
+    "line_amount": 52000.0,
+    "is_packsize": false,
+    "pack_size_quantity": null,
+    "discount_amount": 0.0,
+    "tax_rate": 0.0
+   }
+  ]
+ }
+]

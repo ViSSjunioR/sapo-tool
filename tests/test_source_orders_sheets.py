@@ -112,3 +112,36 @@ def test_parse_statement_rows():
     assert [(x.row, x.amount) for x in lines] == [(2, 276000), (8, 1000)]
     assert lines[0].time_utc == vn("08-12-2026 08:15:30")
     assert [p.row for p in problems] == [5, 6]
+
+
+# --- real orders (tests/fixtures/source_orders_sample.json, bachoavanlieu 2026-12-08) ---
+REAL_TRANSFER = {203194, 3666001, 1813364, 2914874, 3347565, 3347566}
+
+
+def _real():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).parent / "fixtures" / "source_orders_sample.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_real_orders_parse():
+    raws = _real()
+    orders = [parse_order(r, REAL_TRANSFER) for r in raws]
+    assert len(orders) == len(raws)
+    for raw, o in zip(raws, orders, strict=True):
+        assert o.total == round(raw["total"])
+        assert o.transfer_amount <= o.total
+        assert len(o.lines) == len(raw["order_line_items"])
+        # Sapo invariant seen in real data: prepayments add up to the order total.
+        if raw["status"] != "cancelled":
+            assert sum(round(p["amount"]) for p in raw["prepayments"]) in (0, o.total)
+    assert any(line.quantity % 1 for o in orders for line in o.lines)  # fractional qty kept
+    assert any(line.variant_id == 0 for o in orders for line in o.lines)
+    assert any(0 < o.transfer_amount < o.total for o in orders)  # mixed cash + transfer
+
+
+def test_cancelled_prepayment_is_ignored():
+    raw = {**RAW, "prepayments": [{**RAW["prepayments"][1], "status": "cancelled"}]}
+    assert parse_order(raw, TRANSFER).transfer_amount == 0

@@ -22,8 +22,11 @@ from .timeutil import format_vn, parse_sapo_time, to_sapo_iso, vn_day_bounds
 ORDERS_PATH = "/admin/orders.json"
 
 # Only these fields are kept when saving fixtures: no customer data.
-_ORDER_FIELDS = ("id", "code", "created_on", "status", "total", "prepayments", "order_line_items")
-_PREPAYMENT_FIELDS = ("payment_method_id", "amount", "paid_amount")
+_ORDER_FIELDS = (
+    "id", "code", "created_on", "status", "return_status", "total", "prepayments",
+    "order_line_items",
+)  # fmt: skip
+_PREPAYMENT_FIELDS = ("payment_method_id", "amount", "paid_amount", "status", "type", "paid_on")
 _LINE_FIELDS = (
     "variant_id", "product_name", "variant_name", "unit", "quantity", "price",
     "line_amount", "is_packsize", "pack_size_quantity", "discount_amount", "tax_rate",
@@ -43,6 +46,7 @@ def parse_order(raw: dict, transfer_method_ids: Collection[int]) -> SourceOrder:
             _int_money(p.get("amount"))
             for p in raw.get("prepayments") or []
             if p.get("payment_method_id") in transfer_method_ids
+            and (p.get("status") or "active") == "active"  # skip cancelled payments
         )
         lines = tuple(
             SourceLine(

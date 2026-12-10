@@ -33,6 +33,17 @@ Trường dùng: `id`, `code`, `created_on`, `status` (bỏ `cancelled`), `total
 `order_line_items[].{variant_id, product_name, variant_name, unit, quantity, price,
 line_amount, is_packsize, pack_size_quantity, discount_amount, tax_rate}`.
 
+Kiểm chứng ngày 2026-12-08 (777 đơn, gọi qua `context.request` trong hồ sơ Chrome thật):
+- `status`: `completed` (775), `cancelled` (2). `return_status`: `unreturned` | `partial` |
+  `returned`.
+- `prepayments[]` có thêm `status` (`active`; đơn hủy có thể khác), `type` (`normal`),
+  `paid_on`, `returned_amount`. Với chuyển khoản `paid_on` = `created_on` → không giúp ghép.
+  Tiền mặt: `paid_amount` > `amount` (khách đưa dư, có tiền thối).
+- Tổng `prepayments.amount` = `total` ở mọi đơn chưa hủy. 49 đơn trả 2 phương thức.
+- Số tiền, số lượng là float; 11/2952 dòng có số lượng lẻ (cân ký). 1 dòng `variant_id` null
+  (món tùy chọn). 583 dòng `is_packsize`.
+- Mã chuyển khoản gặp trong ngày: 3666001 (157 khoản), 203194 (118).
+
 Phương thức thanh toán: `GET /admin/payment_methods.json`.
 Tính là chuyển khoản: 203194 Chuyển khoản, 3666001 Chuyển khoản Cty, 1813364 VNPAY-QR,
 2914874 QRPay 365, 3347565 / 3347566 Techcombank VietQR.
