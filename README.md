@@ -29,6 +29,8 @@ python -m sapo_tool.sapo_client --ping    # kiểm tra
 Cần Node.js. Bấm đúp **`start.bat`**, hoặc trong thư mục dự án:
 ```powershell
 npm start          # build giao diện + bật máy chủ cổng 8000, tự mở trình duyệt
+npm run stop       # tắt app (hoặc chạy stop.bat)
+npm run restart    # tắt rồi bật lại trong cửa sổ mới, sau khi cập nhật code (restart.bat)
 npm run dev        # khi sửa code: backend tự tải lại + giao diện ở http://localhost:5173
 ```
 Cửa sổ in ra địa chỉ cho máy khác trong mạng (`http://<IP>:8000`); giữ cửa sổ mở,
