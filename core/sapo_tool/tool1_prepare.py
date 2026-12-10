@@ -248,6 +248,15 @@ def prepare(day: date, sheet_link: str | None, dry_run: bool = False) -> Prepare
         )
 
     now = ensure_utc(datetime.now().astimezone())
+    if not dry_run:
+        from .maintenance import daily_upkeep
+        from .timeutil import vn_date_of
+
+        with Session() as session:
+            daily_upkeep(
+                session, env.db_path, vn_date_of(now),
+                settings.storage.keep_days, settings.storage.backups_keep,
+            )  # fmt: skip
     with SapoBrowser(settings, env.chrome_profile_dir) as browser:
         source = browser.store("source")
         target = browser.store("target")

@@ -54,3 +54,7 @@ sapo:
 
 tool2:
   auto_run_minutes: 0            # 0 = tắt; người dùng chọn dòng rồi bấm Tạo đơn (decisions #16)
+
+storage:
+  keep_days: 10                  # sao kê, đơn gốc, hàng chờ: giữ 10 ngày gần nhất (decisions #24)
+  backups_keep: 30               # số bản sao lưu DB hằng ngày giữ trong data/backups/

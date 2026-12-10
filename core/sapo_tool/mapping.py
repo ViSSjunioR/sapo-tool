@@ -262,7 +262,8 @@ def apply_decisions(
     source_names: Mapping[int, str] | None = None,
 ) -> Counter:
     """decisions: source id -> target id; 0 = no vanlieu165 product; None = hold."""
-    from .db import NameMapping, utcnow
+    from .db import NameMapping
+    from .repo import set_mapping
 
     source_names = source_names or {}
     result: Counter[str] = Counter()
@@ -272,16 +273,12 @@ def apply_decisions(
         if row is not None and row.status == "confirmed" and status != "confirmed":
             result["kept_confirmed"] += 1
             continue
-        if row is None:
-            row = NameMapping(source_variant_id=sid)
-            session.add(row)
-        row.target_variant_id = int(tid or 0)
-        row.status = "hold" if tid is None else "no_match" if not tid else status
-        row.target_name = names.get(int(tid)) if tid else None
-        row.source_name = source_names.get(sid, row.source_name)
-        row.by = by
-        row.at = utcnow()
-        result[row.status] += 1
+        new_status = "hold" if tid is None else "no_match" if not tid else status
+        set_mapping(
+            session, sid, int(tid or 0), new_status, by,
+            source_names.get(sid), names.get(int(tid)) if tid else None,
+        )  # fmt: skip
+        result[new_status] += 1
     session.flush()
     return result
 

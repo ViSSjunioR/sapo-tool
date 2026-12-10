@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from .db import (
     Exclusion,
     FetchState,
+    MappingHistory,
     NameMapping,
     QueueLineRow,
     QueueOrderRow,
@@ -258,6 +259,59 @@ def mapping_lookup(session: Session) -> MappingLookup:
         ).all()
     )
     return table.get
+
+
+def set_mapping(
+    session: Session,
+    source_id: int,
+    target_id: int,
+    status: str,
+    by: str,
+    source_name: str | None = None,
+    target_name: str | None = None,
+) -> NameMapping:
+    """Create or change one mapping and log the change in mapping_history."""
+    row = session.get(NameMapping, source_id)
+    old = (row.target_variant_id, row.status) if row is not None else (None, None)
+    if row is None:
+        row = NameMapping(source_variant_id=source_id)
+        session.add(row)
+    row.target_variant_id = target_id
+    row.status = status
+    row.target_name = target_name
+    if source_name:
+        row.source_name = source_name
+    row.by = by
+    row.at = utcnow()
+    if old != (target_id, status):
+        session.add(
+            MappingHistory(
+                source_variant_id=source_id,
+                old_target_variant_id=old[0],
+                old_status=old[1],
+                new_target_variant_id=target_id,
+                new_status=status,
+                by=by,
+                at=row.at,
+            )
+        )
+    return row
+
+
+def remove_mapping(session: Session, source_id: int, by: str) -> bool:
+    row = session.get(NameMapping, source_id)
+    if row is None:
+        return False
+    session.add(
+        MappingHistory(
+            source_variant_id=source_id,
+            old_target_variant_id=row.target_variant_id,
+            old_status=row.status,
+            by=by,
+        )
+    )
+    session.delete(row)
+    return True
 
 
 def excluded_ids(session: Session) -> tuple[set[int], set[int]]:

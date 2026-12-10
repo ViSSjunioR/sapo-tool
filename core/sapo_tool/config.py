@@ -77,12 +77,18 @@ class Tool2(BaseModel):
     auto_run_minutes: int = 0
 
 
+class Storage(BaseModel):
+    keep_days: int = 10  # statement lines, source orders, queue: last N VN days (decisions #24)
+    backups_keep: int = 30  # daily DB copies in data/backups/
+
+
 class Settings(BaseModel):
     stores: Stores
     sheets: Sheets
     matching: Matching
     sapo: Sapo = Sapo()
     tool2: Tool2 = Tool2()
+    storage: Storage = Storage()
 
 
 class ConfigError(Exception):

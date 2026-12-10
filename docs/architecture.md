@@ -25,8 +25,14 @@
 | `source_orders.py` | Tải đơn bachoavanlieu theo khoảng giờ, lọc hủy/không chuyển khoản, lưu DB |
 | `tool1_prepare.py` | Hàm `prepare(date)` (backend gọi) + CLI: tải tăng dần, ghép, đánh giá, ghi hàng chờ |
 | `tool2_create.py` | CLI: tạo đơn `ready`/`approved`, có `--dry-run` |
+| `maintenance.py` | Sao lưu DB mỗi ngày, xóa dữ liệu ngày cũ, xuất/nhập bảng ánh xạ (decisions #24); tool 1 tự gọi trước mỗi lần chạy thật |
 
 ## Dữ liệu (SQLite)
+Chế độ WAL + chờ khóa 30 giây (API và tool chạy nền ghi cùng lúc). Lưu giữ (decisions #24):
+`statement_lines`, `source_orders`, `queue_*`, `fetch_state`, `runs` chỉ giữ
+`storage.keep_days` = 10 ngày gần nhất; `name_mappings`, `mapping_history`, `exclusions`
+giữ mãi. Bản sao DB mỗi ngày ở `data/backups/` (giữ 30 bản).
+
 - `statement_lines`: id (hash giờ + số tiền + nội dung, decisions #11), date, sheet_id,
   row, time_utc, amount, description, status_in_sheet
 - `source_orders`: id, code, created_on_utc, status, total, transfer_amount, lines_json
@@ -42,8 +48,11 @@
 - `queue_lines`: queue_order_id, source_variant_id, source_name, unit, qty, price,
   target_variant_id, target_name, available, issue
 - `name_mappings`: source_variant_id → target_variant_id, source_name, target_name,
-  status (`rule` | `auto` | `confirmed` | `rejected` | `no_match`), by, at. Tra cứu dùng
-  `rule`, `auto`, `confirmed`.
+  status (`rule` | `auto` | `confirmed` | `hold` | `rejected` | `no_match`), by, at. Tra
+  cứu dùng `rule`, `auto`, `confirmed`. Mọi thay đổi đi qua `repo.set_mapping` /
+  `remove_mapping`.
+- `mapping_history`: source_variant_id, old/new target + status, by, at (ai ghép gì, để
+  hoàn tác khi ghép nhầm)
 - `exclusions`: rule_text (từ sheet), variant_id, store, confirmed
 - `users`: username, password_hash, role (`sale` | `admin`)
 - `audit_log`: who, action, target, payload, at

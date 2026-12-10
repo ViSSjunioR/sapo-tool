@@ -78,3 +78,11 @@ thấy bên vanlieu165) được lưu `hold` thay vì đoán. `hold` không dùn
 vào "cần xem") và không hiện lại trong worklist của Claude; trên màn Bảng ánh xạ nó hiện
 như "Chưa ghép" để sale quyết định. **Lý do:** ghép sai nguy hiểm hơn để trống; tránh
 Claude xem lại cùng món ở mỗi lô.
+
+## 24. Lưu giữ dữ liệu
+Sao kê, đơn gốc, hàng chờ, mốc tải, lịch sử chạy: chỉ giữ **10 ngày** gần nhất (theo ngày
+VN, tính cả hôm nay; `storage.keep_days`). Bảng ánh xạ, lịch sử ánh xạ, danh sách loại trừ:
+**giữ mãi**. Mỗi lần tool 1 chạy thật: sao lưu cả DB (1 bản/ngày, giữ 30 bản) rồi mới xóa
+dữ liệu cũ. Có lệnh xuất/nhập bảng ánh xạ ra JSON để giữ bản ở nơi khác. **Lý do:**
+người dùng chỉ cần tra đơn trong vài ngày; bảng ánh xạ là dữ liệu duy nhất do người làm
+ra, mất là phải ghép lại từ đầu. SQLite đủ dùng lâu dài (DB ổn định khoảng 10–20 MB).

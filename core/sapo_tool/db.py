@@ -166,6 +166,21 @@ class NameMapping(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class MappingHistory(Base):
+    """Every change to name_mappings, kept forever (who mapped what, to undo mistakes)."""
+
+    __tablename__ = "mapping_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_variant_id: Mapped[int] = mapped_column(Integer, index=True)
+    old_target_variant_id: Mapped[int | None] = mapped_column(Integer)
+    old_status: Mapped[str | None] = mapped_column(String(20))
+    new_target_variant_id: Mapped[int | None] = mapped_column(Integer)  # None = removed
+    new_status: Mapped[str | None] = mapped_column(String(20))
+    by: Mapped[str | None] = mapped_column(String(100))
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Exclusion(Base):
     __tablename__ = "exclusions"
 
