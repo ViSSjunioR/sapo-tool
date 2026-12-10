@@ -85,6 +85,9 @@ def test_post_json_outcomes():
         _store(RawResponse(401, "u", "application/json", "{}")).post_json("/a", {})
     with pytest.raises(UncertainResult):
         _store(RawResponse(502, "u", "text/html", "")).post_json("/a", {})
+    with pytest.raises(UncertainResult, match="Object reference"):
+        _store(RawResponse(500, "u", "application/json",
+                           '{"error": "Object reference not set"}')).post_json("/a", {})  # fmt: skip
     with pytest.raises(UncertainResult):
         _store(ConnectionError("reset")).post_json("/a", {})
 
@@ -105,6 +108,10 @@ class FakeApi:
         self.bodies.append(body)
         total = body["order"]["prepayments"][0]["amount"]
         return {"id": 900 + len(self.bodies), "code": f"SON{len(self.bodies)}", "total": total}
+
+    def get_variant(self, vid):
+        return {"id": vid, "product_id": vid * 10, "output_vat_id": 1, "output_vat_rate": 8,
+                "output_vat_invoice_tax_name": "8%", "full": True}
 
     def find_by_key(self, key, since):
         self.lookups += 1
@@ -181,6 +188,9 @@ def test_creates_orders_writes_column_f_and_respects_stock(session):
     assert sheet.writes[:2] == [(keys[0], {"F": "Đang tạo"}), (keys[0], {"F": "Đã tạo"})]
     line = api.bodies[0]["order"]["order_line_items"][0]
     assert (line["variant_id"], line["quantity"], line["price"]) == (101, 2, 26000)
+    assert line["variant"]["full"] is True  # full variant fetched, like the POS screen
+    assert line["tax_rate"] == 8 and isinstance(line["tax_rate"], int)
+    assert api.bodies[0]["order"]["late_delivery_days"] is None
     assert q(session, keys[2]).status == "needs_review"
     assert "Đã tạo: 2" in s.format_vi()
 
@@ -206,7 +216,11 @@ def test_rejected_and_uncertain_then_retry_finds_existing(session):
     assert s.outcomes[0].result == "error" and row.status == "error" and row.attempted_at is None
     assert sheet.writes[-1] == (key, {"F": "Chưa tạo"})
 
-    s = run(session, [key], FakeApi(fail=UncertainResult("mất mạng")), sheet)
+    logged = []
+    s = run_create(session, SETTINGS, [key], FakeApi(fail=UncertainResult("mất mạng")),
+                   lambda d, k: sheet, TARGETS, VARIANTS, "sale01",
+                   log_failure=lambda k, b, e: logged.append((k, e)))  # fmt: skip
+    assert logged == [(key, "mất mạng")]
     row = q(session, key)
     assert s.stopped and row.status == "error" and row.attempted_at is not None
 

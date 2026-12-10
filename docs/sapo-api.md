@@ -54,6 +54,11 @@ Phương thức thanh toán vanlieu165 (đọc 11-12-2026): 3661212 Tiền mặt
 bằng điểm. Response: `{"payment_methods": [{id, name, type, status, ...}], "metadata"}`.
 
 ## Tạo đơn POS (vanlieu165)
+Lần tạo thật đầu tiên (11-12-2026) gửi dòng KHÔNG kèm `variant` → **HTTP 500**, không tạo đơn
+nào. Từ đó tool 2 lấy `GET /admin/variants/{id}.json` (trả `{"variant": {...}}`, đúng các
+trường màn POS gửi) cho từng món ngay trước khi tạo và gửi kèm (`tool2.send_variant: true`),
+`late_delivery_days: null`, thuế số nguyên. Lỗi lưu vào `data/logs/tool2-*.json`.
+
 `POST /admin/orders/pos.json`, body `{"order": {...}}`. Mẫu thật:
 `tests/fixtures/pos_create_request.json`, `tests/fixtures/pos_create_response.json`.
 

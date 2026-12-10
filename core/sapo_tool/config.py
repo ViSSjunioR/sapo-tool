@@ -100,7 +100,9 @@ class Sapo(BaseModel):
 class Tool2(BaseModel):
     auto_run_minutes: int = 0
     catalog_max_age_minutes: int = 5  # reload vanlieu165 prices/stock before creating
-    send_variant: bool = False  # also send the variant object per line, like the POS screen
+    # Send the full variant object per line, like the POS screen (fetched just before
+    # creating). Without it vanlieu165 answered HTTP 500 (first real try, 11-12-2026).
+    send_variant: bool = True
     write_order_code: bool = False  # write the vanlieu165 order code to column G (open question)
 
 

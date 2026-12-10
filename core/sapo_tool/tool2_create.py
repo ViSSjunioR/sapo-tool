@@ -50,6 +50,7 @@ CREATABLE = {
 class TargetApi(Protocol):
     def create_order(self, body: dict) -> dict: ...
     def find_by_key(self, statement_key: str, since: datetime) -> dict | None: ...
+    def get_variant(self, variant_id: int) -> dict: ...
 
 
 class SapoTargetApi:
@@ -65,6 +66,13 @@ class SapoTargetApi:
         if not isinstance(order, dict) or "id" not in order or "code" not in order:
             raise UncertainResult("Sapo trả kết quả tạo đơn sai cấu trúc; kiểm tra trên Sapo.")
         return order
+
+    def get_variant(self, variant_id: int) -> dict:
+        """Full variant, as the POS screen sends it in each line."""
+        v = self.store.get_json(f"/admin/variants/{variant_id}.json").get("variant")
+        if not isinstance(v, dict) or v.get("id") != variant_id:
+            raise BadResponse(f"Sapo trả thông tin sản phẩm {variant_id} sai cấu trúc.")
+        return v
 
     def find_by_key(self, statement_key: str, since: datetime) -> dict | None:
         params = {
@@ -155,6 +163,8 @@ class CreateSummary:
 
 
 SheetFor = Callable[[date, str], LiveStatement]  # (day, "transfer" | "cash")
+# (statement key, request body, error text): keeps what was sent when Sapo refuses
+LogFailure = Callable[[str, dict, str], None]
 
 
 def run_create(
@@ -168,6 +178,7 @@ def run_create(
     by: str,
     dry_run: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    log_failure: LogFailure | None = None,
 ) -> CreateSummary:
     """Core of tool 2 against an open session. Commits after every order so a crash
     never loses an order that was created."""
@@ -271,8 +282,19 @@ def run_create(
         if missing:
             out.result, out.message = "error", f"Không có dữ liệu sản phẩm {missing} trong danh mục."
             continue
+        line_variants = {dl.target.id: variants[dl.target.id] for dl in draft.lines}
+        if settings.tool2.send_variant and not dry_run:
+            try:
+                line_variants = {vid: api.get_variant(vid) for vid in line_variants}
+            except SessionExpired as exc:
+                summary.stopped = str(exc)
+                out.result, out.message = "error", str(exc)
+                continue
+            except SapoError as exc:
+                out.result, out.message = "error", f"Không lấy được thông tin sản phẩm: {exc}"
+                continue
         body = build_pos_order(
-            [OrderLine(variants[dl.target.id], dl.quantity, dl.price) for dl in draft.lines],
+            [OrderLine(line_variants[dl.target.id], dl.quantity, dl.price) for dl in draft.lines],
             draft.total,
             note_for(row.statement_key, row.source_order_code, line.amount, kind),
             store,
@@ -303,12 +325,16 @@ def run_create(
             out.result, out.message = "error", str(exc)
             continue
         except BadResponse as exc:
+            if log_failure:
+                log_failure(row.statement_key, body, str(exc))
             row.status, row.attempted_at, row.error = QueueStatus.ERROR.value, None, str(exc)
             session.commit()
             _try_write(sheet, row.statement_key, {col_f: sv["not_created"]})
             out.result, out.message = "error", str(exc)
             continue
         except SapoError as exc:  # UncertainResult and others: maybe created
+            if log_failure:
+                log_failure(row.statement_key, body, str(exc))
             row.status = QueueStatus.ERROR.value
             row.error = f"{exc} Bấm tạo lại: tool sẽ tìm đơn theo mã trước khi tạo."
             session.commit()
@@ -397,9 +423,21 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
             )
             targets = build_targets(raw, tgt.price_list_id, tgt.location_id)
             variants = {v["id"]: v for v in raw}
+            log_dir = PROJECT_ROOT / "data" / "logs"
+
+            def log_failure(key: str, body: dict, error: str) -> None:
+                import json
+
+                log_dir.mkdir(parents=True, exist_ok=True)
+                stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+                (log_dir / f"tool2-{stamp}-{key}.json").write_text(
+                    json.dumps({"error": error, "request": body}, ensure_ascii=False, indent=1),
+                    encoding="utf-8",
+                )
+
             summary = run_create(
                 session, settings, keys, SapoTargetApi(store, settings.sapo.page_limit),
-                sheet_for, targets, variants, by, dry_run,
+                sheet_for, targets, variants, by, dry_run, log_failure=log_failure,
             )  # fmt: skip
         if not dry_run:
             session.add(Run(tool="tool2", started_at=started, finished_at=datetime.now(UTC),

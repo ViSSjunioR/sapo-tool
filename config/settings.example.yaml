@@ -62,7 +62,7 @@ sapo:
 tool2:
   auto_run_minutes: 0            # 0 = tắt; người dùng chọn dòng rồi bấm Tạo đơn (decisions #16)
   catalog_max_age_minutes: 5     # tải lại giá/tồn vanlieu165 nếu cũ hơn, trước khi tạo
-  send_variant: false            # true: gửi kèm object variant mỗi dòng như màn POS (nếu Sapo đòi)
+  send_variant: true             # gửi kèm thông tin đầy đủ của sản phẩm như màn POS (thiếu → Sapo lỗi 500)
   write_order_code: false        # true: ghi mã đơn vanlieu165 vào cột G (chưa chốt)
 
 storage:

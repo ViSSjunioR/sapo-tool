@@ -52,7 +52,7 @@ def build_pos_order(
     items = []
     for li in lines:
         v = li.variant
-        rate = v.get("output_vat_rate") or 0
+        rate = _number(Decimal(str(v.get("output_vat_rate") or 0)))
         item = {
             "quantity": _number(li.quantity),
             "tax_included": True,
@@ -83,7 +83,7 @@ def build_pos_order(
             "note": note,
             "tags": [],
             "discount_items": [],
-            "late_delivery_days": 0,
+            "late_delivery_days": None,
             "operation_system": "web",
             "order_line_items": items,
             "prepayments": [

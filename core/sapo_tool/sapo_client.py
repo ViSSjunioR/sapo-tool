@@ -152,16 +152,19 @@ class SapoStore:
                 f"[{self.name}] Hết phiên đăng nhập Sapo. "
                 "Chạy: python -m sapo_tool.sapo_client --login"
             )
-        if resp.status >= 500:
-            raise UncertainResult(
-                f"[{self.name}] {path} trả về HTTP {resp.status}. Không rõ Sapo đã nhận chưa."
-            )
         data = None
         if "json" in resp.content_type.lower():
             try:
                 data = json.loads(resp.text)
             except json.JSONDecodeError:
                 data = None
+        if resp.status >= 500:
+            said = _error_text(data, resp.text if data is not None else "")
+            raise UncertainResult(
+                f"[{self.name}] {path} trả về HTTP {resp.status}"
+                + (f" ({said})" if said else "")
+                + ". Không rõ Sapo đã nhận chưa."
+            )
         if resp.status not in (200, 201):
             raise BadResponse(f"[{self.name}] Sapo từ chối ({resp.status}): {_error_text(data, resp.text)}")
         if not isinstance(data, dict):

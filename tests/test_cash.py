@@ -153,6 +153,10 @@ class Api:
         self.bodies.append(body)
         return {"id": 1, "code": "SON1", "total": body["order"]["prepayments"][0]["amount"]}
 
+    def get_variant(self, vid):
+        return {"id": vid, "product_id": vid * 10, "output_vat_id": 1, "output_vat_rate": 8,
+                "output_vat_invoice_tax_name": "8%", "full": True}
+
     def find_by_key(self, key, since):
         return None
 
