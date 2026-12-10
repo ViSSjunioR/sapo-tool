@@ -69,3 +69,16 @@ def target(
         stock_factor=Decimal(factor),
         stock_available=Decimal(available),
     )
+
+
+def raw_variant(t: TargetVariant, location_id: int = 785056, stock: str | None = None) -> dict:
+    """A vanlieu165 variant as GET /admin/variants/{id}.json returns it (fields tool 2
+    reads), from a TargetVariant; `stock` overrides its available stock."""
+    return {
+        "id": t.id, "product_id": t.product_id, "name": t.name, "unit": t.unit,
+        "status": "active", "sellable": True, "packsize": False,
+        "variant_retail_price": t.price, "variant_prices": [],
+        "inventories": [{"location_id": location_id,
+                         "available": float(stock if stock is not None else t.stock_available)}],
+        "output_vat_id": 2473935, "output_vat_rate": 8.0, "output_vat_invoice_tax_name": "8%",
+    }  # fmt: skip

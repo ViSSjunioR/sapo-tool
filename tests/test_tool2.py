@@ -22,7 +22,7 @@ from sapo_tool.sheets import SheetError
 from sapo_tool.tool1_prepare import run_prepare
 from sapo_tool.tool2_create import run_create
 
-from factories import order, sline, target, vn
+from factories import order, raw_variant, sline, target, vn
 
 SETTINGS = load_settings(PROJECT_ROOT / "config" / "settings.example.yaml")
 DAY = date(2026, 12, 10)
@@ -35,7 +35,6 @@ def variant(vid, rate=8):
 
 
 TARGETS = {101: target(101, 26000, "3"), 102: target(102, 30000)}
-VARIANTS = {101: variant(101), 102: variant(102)}
 
 
 # --- order body -----------------------------------------------------------------
@@ -100,8 +99,10 @@ def test_post_json_outcomes():
 
 
 class FakeApi:
-    def __init__(self, fail=None, existing=None):
+    def __init__(self, fail=None, existing=None, stock=None):
         self.bodies = []
+        self.reads = []
+        self.stock = stock or {}
         self.fail = fail
         self.existing = existing
         self.lookups = 0
@@ -114,8 +115,8 @@ class FakeApi:
         return {"id": 900 + len(self.bodies), "code": f"SON{len(self.bodies)}", "total": total}
 
     def get_variant(self, vid):
-        return {"id": vid, "product_id": vid * 10, "output_vat_id": 1, "output_vat_rate": 8,
-                "output_vat_invoice_tax_name": "8%", "full": True}
+        self.reads.append(vid)
+        return raw_variant(TARGETS[vid], stock=self.stock.get(vid))
 
     def find_by_key(self, key, since):
         self.lookups += 1
@@ -160,7 +161,7 @@ def setup_day(session, *rows):
 
 
 def run(session, keys, api, sheet, dry=False):
-    return run_create(session, SETTINGS, keys, api, lambda d, k: sheet, TARGETS, VARIANTS,
+    return run_create(session, SETTINGS, keys, api, lambda d, k: sheet, TARGETS,
                       "sale01", dry_run=dry, now=lambda: datetime(2026, 12, 10, 14, tzinfo=UTC))  # fmt: skip
 
 
@@ -192,7 +193,7 @@ def test_creates_orders_writes_column_f_and_respects_stock(session):
     assert sheet.writes[:2] == [(keys[0], {"F": "Đang tạo"}), (keys[0], {"F": "Đã tạo"})]
     line = api.bodies[0]["order"]["order_line_items"][0]
     assert (line["variant_id"], line["quantity"], line["price"]) == (101, 2, 26000)
-    assert line["variant"]["full"] is True  # full variant fetched, like the POS screen
+    assert line["variant"]["inventories"]  # full variant sent, like the POS screen
     assert line["tax_rate"] == 8 and isinstance(line["tax_rate"], int)
     assert api.bodies[0]["order"]["late_delivery_days"] is None
     assert q(session, keys[2]).status == "needs_review"
@@ -222,7 +223,7 @@ def test_rejected_and_uncertain_then_retry_finds_existing(session):
 
     logged = []
     s = run_create(session, SETTINGS, [key], FakeApi(fail=UncertainResult("mất mạng")),
-                   lambda d, k: sheet, TARGETS, VARIANTS, "sale01",
+                   lambda d, k: sheet, TARGETS, "sale01",
                    log_failure=lambda k, b, e: logged.append((k, e)))  # fmt: skip
     assert logged == [(key, "mất mạng")]
     row = q(session, key)
@@ -273,3 +274,17 @@ def test_create_order_sends_location_header():
     order = SapoTargetApi(_store(ok), location_id=785056).create_order({"order": {"location_id": 1}})
     assert order["code"] == "SON1" and sent_headers == {"X-Sapo-LocationId": "785056"}
 
+
+def test_stock_read_fresh_when_creating(session):
+    """The screen said 3 in stock (saved catalog); vanlieu165 now has 1."""
+    stmt = setup_day(session, ("10-12-2026 09:00:00", 52000, (sline(11, "2"),)))
+    key = stmt[0].key
+    assert q(session, key).status == "ready"
+    api = FakeApi(stock={101: "1"})
+    s = run(session, [key], api, FakeSheet(stmt))
+    o = s.outcomes[0]
+    assert o.result == "needs_review" and not api.bodies and api.reads == [101]
+    assert o.message == "Có món không đủ tồn (VL 101: cần 2, còn 1)"
+    row = q(session, key)
+    assert row.status == "needs_review" and row.error == "Lúc tạo đơn: " + o.message
+    assert s.fresh_variants[101]["inventories"][0]["available"] == 1.0

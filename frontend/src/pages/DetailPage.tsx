@@ -369,7 +369,7 @@ export default function DetailPage() {
           {x.status === 'created' && (
             <Alert type="success" showIcon title={`Đã tạo đơn ${x.vanlieu_order_code ?? ''} trên vanlieu165${x.created_by ? ` (${x.created_by})` : ''}.`} />
           )}
-          {x.error && <Alert type={x.status === 'created' ? 'warning' : 'error'} showIcon title={x.error} />}
+          {x.error && <Alert type={x.status === 'error' ? 'error' : 'warning'} showIcon title={x.error} />}
 
           <section className="panel">
             <div className="panel-head" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -100,7 +100,7 @@ sức của sale.
 ## 26. Tool 2: kiểm tra lại, ghi cột F, chống tạo trùng
 Sale chọn dòng (Sẵn sàng / Đã duyệt / Lỗi) rồi bấm Tạo đơn (hoặc Chạy thử). Mỗi dòng, theo
 giờ: (1) đọc lại sheet – dòng phải còn, cột F đã "Đang tạo"/"Đã tạo" thì coi là làm tay,
-không tạo; (2) đánh giá lại với giá/tồn vanlieu165 tải lại (cũ hơn 5 phút thì tải lại),
+không tạo; (2) đánh giá lại với giá/tồn vanlieu165 đọc mới từng món (#29),
 trừ phần tồn các đơn trước trong cùng lượt đã dùng; không hợp lệ thì về Cần xem; (3) lưu
 `creating` + giờ gửi, cột F "Đang tạo", gửi API đúng **một lần**, rồi `created` + mã đơn,
 cột F "Đã tạo". Sapo từ chối → `error`, cột F về "Chưa tạo". Lỗi mạng/5xx (không rõ đã tạo
@@ -130,3 +130,13 @@ số tiền; sale chọn đơn, hoặc **tự nhập món** (chọn sản phẩm
 tiết), mặc định Chuyển khoản cho tab sao kê, Tiền mặt (3661212) cho tab Tiền mặt; danh sách
 cho chọn nằm trong `stores.target.payment_methods`. Lựa chọn giữ qua các lần cập nhật và
 khi sửa món. Tool 2 ghi cột F vào đúng tab của dòng. Không ghi mã đơn vào cột G.
+
+## 29. Tool 2 đọc giá/tồn từng món thay vì tải lại cả danh mục
+Tải lại cả danh mục vanlieu165 (~6.200 sản phẩm, 25 trang, ~25 giây) trước mỗi lượt tạo đơn
+là thừa: để Sapo nhận đơn, tool đã phải đọc `GET /admin/variants/{id}.json` của từng món, và
+response đó có sẵn giá và tồn mới nhất. Nay với mỗi dòng: đọc các món của đơn (và thùng gốc
+nếu món tính theo quy cách), đánh giá lại bằng giá/tồn đó, trừ phần tồn các đơn trước trong
+cùng lượt đã dùng. Không đủ tồn → không tạo, về Cần xem, ghi "Lúc tạo đơn: Có món không đủ
+tồn (<tên>: cần X, còn Y)" (hiện ở cột Ghi chú và màn chi tiết). Giá/tồn đọc được ghi lại
+vào danh mục đã lưu để màn hình hiện số mới. Màn hình vẫn dùng danh mục đã lưu nên tồn có
+thể cũ; không sao vì tool 2 luôn kiểm tra lại. Danh mục chỉ tải cả khi chưa có.

@@ -30,9 +30,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import repo, review
+from .catalog import build_targets
 from .config import Settings
 from .db import QueueOrderRow, StatementLineRow
-from .models import REASON_LABELS, QueueStatus, TargetVariant
+from .models import REASON_LABELS, QueueStatus, Reason, TargetVariant
 from .money import format_vnd
 from .order_builder import OrderLine, build_pos_order, has_key, note_for
 from .sapo_client import BadResponse, SapoError, SessionExpired, UncertainResult
@@ -137,6 +138,8 @@ class CreateSummary:
     dry_run: bool
     outcomes: list[Outcome] = field(default_factory=list)
     stopped: str | None = None  # why the run stopped early (session expired, ...)
+    # Full vanlieu165 variants read during the run: written back to the cached catalog
+    fresh_variants: dict[int, dict] = field(default_factory=dict)
 
     def count(self, result: str) -> int:
         return sum(1 for o in self.outcomes if o.result == result)
@@ -180,7 +183,6 @@ def run_create(
     api: TargetApi,
     sheet_for: SheetFor,
     targets: Mapping[int, TargetVariant],
-    variants: Mapping[int, dict],
     by: str,
     dry_run: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -195,7 +197,10 @@ def run_create(
     col_g = st.columns.target_code
     summary = CreateSummary(dry_run=dry_run)
     used: dict[int, Decimal] = defaultdict(Decimal)
-    live_targets = _LessStock(targets, used)
+    # Cached catalog, overlaid with what is read fresh from vanlieu165 for each order.
+    overlay: dict[int, TargetVariant] = dict(targets)
+    fresh = summary.fresh_variants
+    live_targets = _LessStock(overlay, used)
     sheets: dict[tuple[date, str], LiveStatement | SheetError] = {}
     store = settings.stores.target
 
@@ -266,16 +271,40 @@ def run_create(
                 out.message = "Lần trước đã tạo được đơn này; không tạo lại."
                 continue
 
-        # 3. Judge again with fresh prices and stock.
+        # 3. Read this order's items (and their packsize roots, which hold the stock)
+        #    fresh from vanlieu165, then judge again with those prices and stock (#29).
+        first, _order = review.draft_for(session, row, live_targets)
+        ids = {dl.target.id for dl in first.lines if dl.target is not None}
+        ids |= {overlay[i].stock_key for i in ids if i in overlay}
+        try:
+            for vid in sorted(ids - fresh.keys()):
+                fresh[vid] = api.get_variant(vid)
+        except SessionExpired as exc:
+            summary.stopped = str(exc)
+            out.result, out.message = "error", str(exc)
+            continue
+        except SapoError as exc:
+            out.result, out.message = "error", f"Không lấy được giá/tồn sản phẩm: {exc}"
+            continue
+        rebuilt = build_targets(fresh.values(), store.price_list_id, store.location_id)
+        for vid in fresh:
+            if vid in rebuilt:
+                overlay[vid] = rebuilt[vid]
+            else:
+                overlay.pop(vid, None)  # stopped selling since the catalog was saved
+
         draft, _order = review.draft_for(session, row, live_targets)
         if draft.status != QueueStatus.READY:
             labels = "; ".join(REASON_LABELS[r] for r in draft.reasons)
+            detail = _stock_detail(draft)
+            message = labels + (f" ({detail})" if detail else "")
             if not dry_run:
                 row.status = QueueStatus.NEEDS_REVIEW.value
                 row.approved_by = row.approved_at = None
                 repo.save_draft(session, draft, row.source_order_code)
+                row.error = f"Lúc tạo đơn: {message}"
                 session.commit()
-            out.result, out.message = "needs_review", labels
+            out.result, out.message = "needs_review", message
             continue
 
         pay_id = review.payment_method_id(row, kind, store)
@@ -284,23 +313,8 @@ def run_create(
             out.result = "error"
             out.message = "Chưa cấu hình phương thức thanh toán cho dòng này (settings.yaml)."
             continue
-        missing = [dl.target.id for dl in draft.lines if dl.target.id not in variants]
-        if missing:
-            out.result, out.message = "error", f"Không có dữ liệu sản phẩm {missing} trong danh mục."
-            continue
-        line_variants = {dl.target.id: variants[dl.target.id] for dl in draft.lines}
-        if settings.tool2.send_variant and not dry_run:
-            try:
-                line_variants = {vid: api.get_variant(vid) for vid in line_variants}
-            except SessionExpired as exc:
-                summary.stopped = str(exc)
-                out.result, out.message = "error", str(exc)
-                continue
-            except SapoError as exc:
-                out.result, out.message = "error", f"Không lấy được thông tin sản phẩm: {exc}"
-                continue
         body = build_pos_order(
-            [OrderLine(line_variants[dl.target.id], dl.quantity, dl.price) for dl in draft.lines],
+            [OrderLine(fresh[dl.target.id], dl.quantity, dl.price) for dl in draft.lines],
             draft.total,
             note_for(row.statement_key, row.source_order_code, line.amount, kind),
             store,
@@ -373,6 +387,21 @@ def _mark_created(row: QueueOrderRow, order: dict, by: str, amount: int) -> None
         )
 
 
+def _qty(q: Decimal) -> str:
+    q = q.quantize(Decimal("0.001")).normalize()
+    return f"{q:f}".replace(".", ",")
+
+
+def _stock_detail(draft) -> str:
+    """'Mì Hảo Hảo: cần 3, còn 1' for each item short of stock."""
+    parts = []
+    for dl in draft.lines:
+        if Reason.OUT_OF_STOCK in dl.issues and dl.target is not None:
+            left = max(dl.target.stock_available, Decimal(0)) / dl.target.stock_factor
+            parts.append(f"{dl.target.name}: cần {_qty(dl.quantity)}, còn {_qty(left)}")
+    return "; ".join(parts)
+
+
 def _take_stock(used: dict[int, Decimal], draft) -> None:
     for dl in draft.lines:
         used[dl.target.stock_key] += dl.quantity * dl.target.stock_factor
@@ -395,7 +424,13 @@ def _write_sheet(row: QueueOrderRow, sheet: LiveStatement, cells: dict[str, str]
 
 def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
     """Full run with real Sapo + Google Sheets. Used by the backend and the CLI."""
-    from .catalog import build_targets, catalog_path, ensure_catalog, fetch_variants
+    from .catalog import (
+        catalog_path,
+        ensure_catalog,
+        fetch_variants,
+        save_catalog,
+        strip_variant,
+    )
     from .config import PROJECT_ROOT, load_settings
     from .db import Run, make_engine, make_session_factory
     from .env import load_env
@@ -421,14 +456,14 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
 
         with SapoBrowser(settings, env.chrome_profile_dir) as browser:
             store = browser.store("target")
-            _, raw, _ = ensure_catalog(
-                catalog_path(PROJECT_ROOT / "data", tgt.name),
-                lambda: fetch_variants(store, settings.sapo.page_limit),
-                started,
-                settings.tool2.catalog_max_age_minutes,
-            )
+            # The saved catalog is enough to find each order's items: their price and
+            # stock are read fresh per order (#29). Downloaded only if missing.
+            path = catalog_path(PROJECT_ROOT / "data", tgt.name)
+            fetched_at, raw, _ = ensure_catalog(
+                path, lambda: fetch_variants(store, settings.sapo.page_limit), started,
+                max_age_minutes=10**9,
+            )  # fmt: skip
             targets = build_targets(raw, tgt.price_list_id, tgt.location_id)
-            variants = {v["id"]: v for v in raw}
             log_dir = PROJECT_ROOT / "data" / "logs"
 
             def log_failure(key: str, body: dict, error: str) -> None:
@@ -444,8 +479,13 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
             summary = run_create(
                 session, settings, keys,
                 SapoTargetApi(store, settings.sapo.page_limit, tgt.location_id),
-                sheet_for, targets, variants, by, dry_run, log_failure=log_failure,
+                sheet_for, targets, by, dry_run, log_failure=log_failure,
             )  # fmt: skip
+        if summary.fresh_variants:
+            # The screens show these items' fresh price and stock from now on.
+            fresh = {vid: strip_variant(v) for vid, v in summary.fresh_variants.items()}
+            merged = [fresh.pop(v["id"], v) for v in raw] + list(fresh.values())
+            save_catalog(path, merged, fetched_at)
         if not dry_run:
             session.add(Run(tool="tool2", started_at=started, finished_at=datetime.now(UTC),
                             dry_run=False, summary=summary.to_dict(), error=summary.stopped))  # fmt: skip

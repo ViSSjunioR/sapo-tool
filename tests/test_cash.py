@@ -15,17 +15,12 @@ from sapo_tool.timeutil import parse_cash_time
 from sapo_tool.tool1_prepare import run_prepare
 from sapo_tool.tool2_create import run_create
 
-from factories import order, sline, target, vn
+from factories import order, raw_variant, sline, target, vn
 
 SETTINGS = load_settings(PROJECT_ROOT / "config" / "settings.example.yaml")
 STORE = SETTINGS.stores.target
 DAY = date(2026, 12, 10)
 TARGETS = {101: target(101, 26000, "5"), 102: target(102, 30000)}
-VARIANTS = {
-    v: {"id": v, "product_id": v * 10, "output_vat_id": 1, "output_vat_rate": 0,
-        "output_vat_invoice_tax_name": "0%"}
-    for v in TARGETS
-}  # fmt: skip
 
 
 def test_cash_time_and_rows():
@@ -154,8 +149,7 @@ class Api:
         return {"id": 1, "code": "SON1", "total": body["order"]["prepayments"][0]["amount"]}
 
     def get_variant(self, vid):
-        return {"id": vid, "product_id": vid * 10, "output_vat_id": 1, "output_vat_rate": 8,
-                "output_vat_invoice_tax_name": "8%", "full": True}
+        return raw_variant(TARGETS[vid])
 
     def find_by_key(self, key, since):
         return None
@@ -186,7 +180,7 @@ def test_tool2_creates_cash_order_with_cash_payment(session):
         return Sheet(cash)
 
     api = Api()
-    s = run_create(session, SETTINGS, [cash[0].key], api, sheet_for, TARGETS, VARIANTS, "s",
+    s = run_create(session, SETTINGS, [cash[0].key], api, sheet_for, TARGETS, "s",
                    now=lambda: datetime(2026, 12, 10, 14, tzinfo=UTC))  # fmt: skip
     assert s.outcomes[0].result == "created" and asked == ["cash"]
     body = api.bodies[0]["order"]

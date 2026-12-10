@@ -200,7 +200,7 @@ export default function MainPage() {
         if (r.missing_from_sheet) parts.push(<div key="m" className="bad small">Không còn trên sheet</div>)
         if (r.status === 'needs_review' || r.status === 'error')
           parts.push(<div key="r" className="small">{r.reasons.map((x) => x.label).join(' · ')}</div>)
-        if (r.error && (r.status === 'error' || r.status === 'created' || r.status === 'creating'))
+        if (r.error && ['error', 'created', 'creating', 'needs_review'].includes(r.status))
           parts.push(<div key="x" className="small bad">{r.error}</div>)
         if (r.note) parts.push(<div key="n" className="small muted">{r.note}</div>)
         if (r.edited) parts.push(<div key="e" className="small muted">Sale đã sửa trên đơn</div>)
