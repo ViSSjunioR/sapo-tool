@@ -7,16 +7,20 @@ Kế hoạch tool 1 (decisions #11–#16). Bước 1–4 xong (80 test); Sapo ch
 3. ~~`db`/`repo` (chạy lại không nhân đôi, không đụng hàng chờ đã khóa)~~
 4. `sapo_client`, `source_orders` chạy thật OK (ping 28.771 / 6.184 variant; ngày 08-12:
    777 đơn, 275 có chuyển khoản). Fixture thật `tests/fixtures/source_orders_sample.json`
-   (28 đơn, không có thông tin khách). **Còn:** đọc sao kê — chờ share sheet cho email
-   service account (Sheets API đã bật).
+   (28 đơn, không có thông tin khách). Đọc sao kê OK (sheet ngày 10-12, 109 dòng).
+   **Ghép thử 10-12: 104/109 khớp (95%)**, 98 dòng 1 ứng viên, 6 dòng 2 ứng viên (chọn giờ
+   gần nhất), 5 không có đơn gốc (4 trong đó cột F đã "Đã tạo" do người làm tay).
 5. `catalog` (giá bán lẻ + tồn vanlieu165) + `mapping.lookup`.
 6. `tool1_prepare.prepare(date)` + CLI `--dry-run`; thử ngày 2026-12-08.
 7. Backend `POST /api/fetch` + màn chính (Tải dữ liệu → bảng chọn dòng → Tạo đơn).
 
 ## Câu hỏi mở
 - Mỗi ngày một file sao kê mới, hay dán tiếp vào cùng một file?
-- Cột F trên sheet sao kê là **dropdown**: cần danh sách giá trị chính xác để
-  `status_values` trong settings.yaml khớp nguyên văn. G/H/I có trống để tool ghi không?
+- Cột F là dropdown, tiêu đề "Đã tạo hóa đơn"; giá trị thấy được: "Chưa tạo", "Đang tạo",
+  "Đã tạo". Còn giá trị nào khác (lỗi / cần xem lại)? Dòng F = "Đã tạo"/"Đang tạo" (người
+  làm tay) phải bỏ qua để không tạo trùng — chờ xác nhận.
+- Sheet sao kê: mỗi ngày một file? (sheet 10-12 có ID khác `default_id`) → giao diện cần ô
+  nhập link sheet, hoặc một chỗ cố định để tìm file theo ngày. G/H/I có trống để tool ghi không?
   Đề xuất: chỉ tool 2 ghi cột F; "Cần xem lại" chỉ hiện trên web.
 - Giai đoạn 5: sale sửa món ghép trên web phải lưu vào `name_mappings` (confirmed), nếu
   không thì lần "Tải dữ liệu" sau tính lại sẽ mất chỉnh sửa (hàng `needs_review` chưa khóa).
