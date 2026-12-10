@@ -1,33 +1,43 @@
 # Tiến độ
 
-## Việc tiếp theo
-Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm tay (cột F),
-13 cần xem (12 món chưa ghép, 1 không có đơn gốc); 71 món bachoavanlieu chưa có ánh xạ.
-1. **Giai đoạn 2 – bảng ánh xạ món** (TẠM DỪNG theo yêu cầu, chờ người dùng báo): `python -m sapo_tool.mapping
-   auto | worklist | apply | stats`. Hiện có 107 `auto` (Claude, lô 1–4) + 50 `rule`
-   (decisions #21) + 83 `hold` (Claude không chắc: vị/loại không rõ, gói↔kg, giá lệch,
-   không thấy bên 165 → để sale ghép trên màn Bảng ánh xạ; `hold` không dùng để tạo đơn
-   và không hiện lại trong `worklist`). File quyết định ở `data/mapping/batch_00N.json`
-   (`null` = hold). Lô 1–4 đã phủ hết món có ≥4 đơn và phần đầu món 3 đơn; tiếp: phần
-   còn lại món 3 đơn, rồi 2 đơn. Màn Bảng ánh xạ đã duyệt (canvas màn 3). Sau đó: danh
-   sách loại trừ → variant cụ thể.
-2. **Giao diện cho sale: đã xong bản đầu** (backend FastAPI + React, decisions #25). Chạy
-   thử trên bản sao DB thật bằng Playwright: đăng nhập, danh sách, chi tiết (chọn sản
-   phẩm, sửa giá, bỏ sửa), Bảng ánh xạ (ghép, bỏ ghép). Chưa thử "Tải dữ liệu" thật qua
-   giao diện. Việc người dùng cần làm: tạo tài khoản sale, chọn máy chạy máy chủ (README).
-   Còn thiếu: nhật ký `audit_log` (hiện có `edited_by`, `approved_by`, `mapping_history`),
-   màn danh sách loại trừ.
-3. **Tool 2 đã code xong** (decisions #26, test với Sapo/sheet giả). **Chưa tạo đơn thật nào**:
-   cần người dùng đồng ý rồi thử 1 đơn (Chạy thử trước), kiểm tra trên vanlieu165: thuế,
-   tổng, ghi chú `[SK …]`, cột F; nếu Sapo đòi object `variant` thì bật `tool2.send_variant`.
-   Lọc theo cột F trên màn danh sách đã có.
+## Đang ở đâu (cuối ngày 11-12-2026)
+App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 131 test, ruff sạch.
+- **Tool 1**: 3 nút "Cập nhật sao kê" / "Tải đơn Sapo" / "Tải cả hai" (#27). Đọc thêm tab
+  **"Tiền mặt"** trong file sao kê (#28): dòng tiền mặt không tự ghép, sale chọn đơn gốc gợi
+  ý hoặc **tự nhập món**. Tab Tiền mặt ngày 10-12 người dùng tạo thử có ngày 02-12 nên bị bỏ
+  qua (nay đã báo lỗi "ngày khác ngày đang xem").
+- **Tool 2**: chạy thật được. **Đơn thật đầu tiên đã tạo** (dòng tiền mặt 107.000, 11-12,
+  4 món tự nhập). Cần: object `variant` đầy đủ mỗi dòng + header `X-Sapo-LocationId`
+  (docs/sapo-api.md). Đọc giá/tồn từng món lúc tạo (#29), không tải lại cả danh mục; thiếu
+  tồn → về Cần xem kèm "cần X, còn Y". Phương thức thanh toán chọn theo đơn (#28).
+  Chưa đo lại tốc độ sau #29 trên Sapo thật (ước ~10 s/đơn 4 món).
+- Mapping: 107 auto + 50 rule + 83 hold; **tạm dừng**, người dùng sẽ báo khi cần.
 
-Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (decisions #22) → cần cờ
-`edited` trên `queue_orders` để lần "Tải dữ liệu" sau không tính lại và xóa chỉnh sửa.
+## Việc tiếp theo
+1. **Danh sách sản phẩm loại trừ (chưa có thông tin)**: người dùng chưa đưa danh sách sản
+   phẩm không được dùng khi tạo đơn. Code đã có bảng `exclusions` + lý do `excluded` (đọc từ
+   sheet `sheets.exclusions_id`), nhưng chưa có dữ liệu thật và chưa có màn quản lý. Hỏi
+   người dùng: danh sách ở đâu, theo sản phẩm bachoavanlieu hay vanlieu165, ai sửa.
+2. **Tự động chọn sản phẩm cho đơn theo rule (chưa có)**: sale đặt ra các rule, xếp thứ tự
+   từ trên xuống; với mỗi dòng, rule **đầu tiên khớp** được dùng. Ví dụ người dùng đưa:
+   - Rule 1: khớp đơn gốc trên bachoavanlieu (cách đang làm: ghép theo số tiền + giờ, chép
+     món qua bảng ánh xạ).
+   - Rule 2: ghép theo tên và số tiền (mapping).
+   - …
+   - Rule mặc định: chọn sản phẩm vanlieu165 **còn tồn**, **không thuộc danh sách loại
+     trừ**, sao cho **tổng tiền các sản phẩm chọn bằng số tiền còn thiếu** (bài toán chọn
+     tổ hợp theo tổng tiền).
+   Cần bàn với người dùng trước khi code: rule do sale sửa trên giao diện hay file cấu
+   hình; "số tiền còn thiếu" = số tiền dòng − tổng món đã ghép được; rule mặc định ưu tiên
+   gì khi nhiều tổ hợp khớp (ít món nhất? món tồn nhiều? món bán chạy?), có giới hạn số
+   món/số lượng không; đơn tạo theo rule tự động có cần sale duyệt không. Phụ thuộc việc 1.
+3. Đo tốc độ tool 2 sau #29; tạo thêm vài đơn thật (cả chuyển khoản lẫn tiền mặt) và
+   kiểm tra trên vanlieu165.
+4. Còn thiếu khác: nhật ký `audit_log`, màn danh sách loại trừ, chọn máy chủ luôn bật.
 
 ## Câu hỏi mở
 - Máy nào làm máy chủ luôn bật?
-- Cột G/H/I trên sheet sao kê có được dùng để ghi mã đơn không?
+- Đã chốt: không ghi mã đơn vào cột G (#28).
 
 ## Chuẩn bị của người dùng
 - [x] Cài Claude Code CLI (Windows)
@@ -39,15 +49,17 @@ Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (de
 
 ## Các giai đoạn
 - [x] 0. Khảo sát API Sapo, sheet; thử ghép sao kê (75% khớp 1 đơn)
-- [ ] 1. Lõi + tool 1 + tool 2 chạy bằng lệnh, có dry-run, có test
+- [x] 1. Lõi + tool 1 + tool 2 chạy bằng lệnh, có dry-run, có test
 - [ ] 2. Đồng bộ sản phẩm + bảng ánh xạ lần đầu + danh sách loại trừ chi tiết
 - [ ] 3. Chạy thật 5–10 đơn → cả ngày
-- [ ] 4. Backend + giao diện chỉ xem (tổng quan, danh sách)
-- [ ] 5. Màn chi tiết: sửa ghép, chọn đơn gốc, Duyệt
+- [x] 4. Backend + giao diện chỉ xem (tổng quan, danh sách)
+- [x] 5. Màn chi tiết: sửa ghép, chọn đơn gốc, Duyệt
 - [ ] 6. Tài khoản sale, nhật ký, job nền tool 2, nút chạy tool
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-11: người dùng thêm 2 việc: danh sách loại trừ (chưa có thông tin) và tự động
+  chọn sản phẩm theo rule do sale đặt (xem Việc tiếp theo 1–2).
 - 2026-12-11: **đơn thật đầu tiên tạo được** (cần variant đầy đủ + header X-Sapo-LocationId).
   Tool 2 bỏ bước tải lại cả danh mục, đọc giá/tồn từng món (#29): ~33 s → ~10 s/đơn. 131 test.
 - 2026-12-11: đơn thật đầu tiên (dòng tiền mặt 107.000) → Sapo HTTP 500, không có đơn nào
