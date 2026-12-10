@@ -58,6 +58,8 @@ Lần tạo thật đầu tiên (11-12-2026) gửi dòng KHÔNG kèm `variant` �
 nào. Từ đó tool 2 lấy `GET /admin/variants/{id}.json` (trả `{"variant": {...}}`, đúng các
 trường màn POS gửi) cho từng món ngay trước khi tạo và gửi kèm (`tool2.send_variant: true`),
 `late_delivery_days: null`, thuế số nguyên. Lỗi lưu vào `data/logs/tool2-*.json`.
+Lần 2 → HTTP 500 `"Truyền thiếu X-Sapo-LocationId trên header rồi"`: POST tạo đơn phải có
+header **`X-Sapo-LocationId: <location_id>`** (785056). Tool 2 đã gửi header này.
 
 `POST /admin/orders/pos.json`, body `{"order": {...}}`. Mẫu thật:
 `tests/fixtures/pos_create_request.json`, `tests/fixtures/pos_create_response.json`.

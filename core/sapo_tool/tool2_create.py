@@ -56,12 +56,18 @@ class TargetApi(Protocol):
 class SapoTargetApi:
     """vanlieu165 through the Sapo client."""
 
-    def __init__(self, store, page_limit: int = 250):
+    def __init__(self, store, page_limit: int = 250, location_id: int | None = None):
         self.store = store
         self.page_limit = page_limit
+        self.location_id = location_id
 
     def create_order(self, body: dict) -> dict:
-        data = self.store.post_json("/admin/orders/pos.json", body)
+        # The POS endpoint wants the branch in a header too:
+        # "Truyền thiếu X-Sapo-LocationId trên header" (HTTP 500 otherwise).
+        location = self.location_id or body["order"]["location_id"]
+        data = self.store.post_json(
+            "/admin/orders/pos.json", body, {"X-Sapo-LocationId": str(location)}
+        )
         order = data.get("order")
         if not isinstance(order, dict) or "id" not in order or "code" not in order:
             raise UncertainResult("Sapo trả kết quả tạo đơn sai cấu trúc; kiểm tra trên Sapo.")
@@ -436,7 +442,8 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
                 )
 
             summary = run_create(
-                session, settings, keys, SapoTargetApi(store, settings.sapo.page_limit),
+                session, settings, keys,
+                SapoTargetApi(store, settings.sapo.page_limit, tgt.location_id),
                 sheet_for, targets, variants, by, dry_run, log_failure=log_failure,
             )  # fmt: skip
         if not dry_run:

@@ -53,8 +53,8 @@ class RawResponse:
 
 # (absolute url, query params) -> RawResponse. Real one wraps Playwright; tests fake it.
 Transport = Callable[[str, dict[str, Any]], RawResponse]
-# (absolute url, JSON body) -> RawResponse
-PostTransport = Callable[[str, dict[str, Any]], RawResponse]
+# (absolute url, JSON body, extra headers) -> RawResponse
+PostTransport = Callable[[str, dict[str, Any], dict[str, str]], RawResponse]
 
 _RETRY_STATUSES = {429, 500, 502, 503, 504}
 _LOGIN_MARKERS = ("/login", "/signin", "accounts.sapo.vn", "/authorization")
@@ -136,13 +136,15 @@ class SapoStore:
             return data
         raise SapoError(f"[{self.name}] {path} lỗi sau {self._max_retries} lần thử")
 
-    def post_json(self, path: str, body: dict[str, Any]) -> dict:
+    def post_json(
+        self, path: str, body: dict[str, Any], headers: dict[str, str] | None = None
+    ) -> dict:
         """One POST, never retried (creating an order is not idempotent)."""
         if self._post_transport is None:
             raise SapoError(f"[{self.name}] chưa hỗ trợ gửi dữ liệu")
         self._throttle.wait()
         try:
-            resp = self._post_transport(self.base_url + path, body)
+            resp = self._post_transport(self.base_url + path, body, headers or {})
         except Exception as exc:
             raise UncertainResult(
                 f"[{self.name}] Lỗi mạng khi gửi {path}: {exc}. Không rõ Sapo đã nhận chưa."
@@ -263,10 +265,10 @@ class SapoBrowser:
             text=r.text(),
         )
 
-    def _post_transport(self, url: str, body: dict[str, Any]) -> RawResponse:
+    def _post_transport(self, url: str, body: dict[str, Any], headers: dict[str, str]) -> RawResponse:
         r = self.context.request.post(
             url, data=json.dumps(body),
-            headers={"Accept": "application/json", "Content-Type": "application/json"},
+            headers={"Accept": "application/json", "Content-Type": "application/json", **headers},
         )  # fmt: skip
         return RawResponse(
             status=r.status,

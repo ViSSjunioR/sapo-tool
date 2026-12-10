@@ -66,10 +66,14 @@ def test_pos_body_matches_real_pos_request():
 # --- POST in the client ---------------------------------------------------------------
 
 
+sent_headers: dict = {}
+
+
 def _store(resp):
-    def post(url, body):
+    def post(url, body, headers):
         if isinstance(resp, Exception):
             raise resp
+        sent_headers.update(headers)
         return resp
 
     return SapoStore("vanlieu165", "https://x", lambda u, p: None, Throttle(0), post_transport=post)
@@ -259,3 +263,13 @@ def test_line_gone_from_sheet_is_not_created(session):
     s = run(session, [stmt[0].key], api, FakeSheet([]))
     assert s.outcomes[0].result == "error" and not api.bodies
     assert q(session, stmt[0].key).status == "ready"
+
+
+def test_create_order_sends_location_header():
+    from sapo_tool.tool2_create import SapoTargetApi
+
+    ok = RawResponse(201, "https://x/a", "application/json", '{"order": {"id": 1, "code": "SON1"}}')
+    sent_headers.clear()
+    order = SapoTargetApi(_store(ok), location_id=785056).create_order({"order": {"location_id": 1}})
+    assert order["code"] == "SON1" and sent_headers == {"X-Sapo-LocationId": "785056"}
+
