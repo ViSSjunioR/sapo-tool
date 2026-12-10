@@ -71,3 +71,10 @@ Thêm quyết định mới ở cuối, kèm ngày. Không xóa quyết định 
     (bachoavanlieu / vanlieu165), tìm kiếm ở cả hai bên, bấm "Ghép" → lưu `confirmed`.
     Đổi sản phẩm hay giá ở màn chi tiết đơn **chỉ áp dụng cho đơn đó**, không ghi vào bảng
     ánh xạ (thay cho ý "lưu lựa chọn của sale khi duyệt" đã bàn).
+
+## 23. Trạng thái `hold` cho món Claude chưa chắc
+Khi duyệt theo lô, món Claude không chắc (vị/loại không rõ, gói↔kg, giá lệch nhiều, không
+thấy bên vanlieu165) được lưu `hold` thay vì đoán. `hold` không dùng để tạo đơn (đơn vẫn
+vào "cần xem") và không hiện lại trong worklist của Claude; trên màn Bảng ánh xạ nó hiện
+như "Chưa ghép" để sale quyết định. **Lý do:** ghép sai nguy hiểm hơn để trống; tránh
+Claude xem lại cùng món ở mỗi lô.

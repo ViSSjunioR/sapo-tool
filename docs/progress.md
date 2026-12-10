@@ -4,11 +4,13 @@
 Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm tay (cột F),
 13 cần xem (12 món chưa ghép, 1 không có đơn gốc); 71 món bachoavanlieu chưa có ánh xạ.
 1. **Giai đoạn 2 – bảng ánh xạ món** (đang làm): `python -m sapo_tool.mapping
-   auto | worklist | apply | stats`. Hiện có 23 `auto` (Claude, lô 1) + 50 `rule`
-   (decisions #21). 2 ngày (483 đơn chuyển khoản) có 1.362 món khác nhau; 865 món chỉ có
-   1 đơn → phần lớn sẽ do Claude duyệt theo lô (ưu tiên món nhiều đơn) và sale ghép trên
-   màn Bảng ánh xạ. Lô 1 còn 17 món bỏ ngỏ, chờ người dùng trả lời (không rõ vị, thuốc
-   lá, gói↔kg, không thấy bên 165). Sau đó: danh sách loại trừ → variant cụ thể.
+   auto | worklist | apply | stats`. Hiện có 107 `auto` (Claude, lô 1–4) + 50 `rule`
+   (decisions #21) + 83 `hold` (Claude không chắc: vị/loại không rõ, gói↔kg, giá lệch,
+   không thấy bên 165 → để sale ghép trên màn Bảng ánh xạ; `hold` không dùng để tạo đơn
+   và không hiện lại trong `worklist`). File quyết định ở `data/mapping/batch_00N.json`
+   (`null` = hold). Lô 1–4 đã phủ hết món có ≥4 đơn và phần đầu món 3 đơn; tiếp: phần
+   còn lại món 3 đơn, rồi 2 đơn. Màn Bảng ánh xạ đã duyệt (canvas màn 3). Sau đó: danh
+   sách loại trừ → variant cụ thể.
 2. Backend `POST /api/fetch` (gọi `tool1_prepare.prepare`) + màn chính theo bản phác đã
    duyệt (link trong `architecture.md`). Mặc định tạm cho các điểm chưa chốt: sửa giá chỉ
    trên đơn đó; Duyệt chỉ khi tổng khớp đúng; hộp xác nhận trước Tạo đơn; dòng mới nhất
@@ -41,6 +43,8 @@ Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (de
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-10: màn Bảng ánh xạ được duyệt; thêm trạng thái `hold`; Claude duyệt lô 2–4
+  (84 món ghép, 66 hold).
 - 2026-12-10: bảng ánh xạ: matcher + quy tắc tự nhận (#21), lô 1 Claude duyệt; quyết định
   màn Bảng ánh xạ cho sale (#22).
 - 2026-12-10: bản phác giao diện 2 màn (danh sách sao kê, chi tiết dòng) – người dùng duyệt.

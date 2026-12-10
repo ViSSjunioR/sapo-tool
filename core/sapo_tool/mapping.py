@@ -9,7 +9,8 @@ CLI:
   python -m sapo_tool.mapping worklist [--limit 80] [--offset 0]   # write + print a batch
   python -m sapo_tool.mapping apply <decisions.json> [--status auto|confirmed] [--by NAME]
   python -m sapo_tool.mapping stats
-decisions.json: {"<source variant id>": <target variant id> | 0 (no match)}
+decisions.json: {"<source variant id>": <target variant id> | 0 (no match) | null (hold:
+not sure, leave it for a person on the mapping screen)}
 """
 
 from __future__ import annotations
@@ -244,8 +245,11 @@ def format_batch(batch: list[tuple[SourceItem, list[Candidate]]], start: int = 0
         out.append(
             f"[{n}] S{it.variant_id} {it.name} | {it.unit} | {vnd(it.price)} | {it.orders} đơn"
         )
-        for c in cands:
-            out.append(f"     {c.variant_id} {c.name} | {c.unit} | {vnd(c.price)} | {c.score}")
+        for c in cands[:5]:
+            out.append(
+                f"   {c.variant_id} {c.name} | {c.unit} | {vnd(c.price)} | tồn {c.stock:g}"
+                f" | {c.score:.0f}"
+            )
     return "\n".join(out)
 
 
@@ -257,7 +261,7 @@ def apply_decisions(
     by: str,
     source_names: Mapping[int, str] | None = None,
 ) -> Counter:
-    """decisions: source id -> target id, or 0 = no vanlieu165 product."""
+    """decisions: source id -> target id; 0 = no vanlieu165 product; None = hold."""
     from .db import NameMapping, utcnow
 
     source_names = source_names or {}
@@ -272,7 +276,7 @@ def apply_decisions(
             row = NameMapping(source_variant_id=sid)
             session.add(row)
         row.target_variant_id = int(tid or 0)
-        row.status = "no_match" if not tid else status
+        row.status = "hold" if tid is None else "no_match" if not tid else status
         row.target_name = names.get(int(tid)) if tid else None
         row.source_name = source_names.get(sid, row.source_name)
         row.by = by
@@ -337,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
                 else {}
             )
             unknown = [t for t in decisions.values() if t and int(t) not in names]
+            if args.status == "auto" and any(t == 0 for t in decisions.values()):
+                print("Lưu ý: giá trị 0 = không có bên 165; dùng null nếu chỉ là chưa chắc.")
             if unknown:
                 print(
                     f"LỖI: mã vanlieu165 không có trong danh mục: {unknown[:10]}", file=sys.stderr

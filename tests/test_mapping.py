@@ -62,6 +62,14 @@ def test_apply_decisions_and_lookup(tmp_path):
         assert s.get(NameMapping, 1).source_name == "Src 1"
 
 
+def test_hold_is_not_usable_and_leaves_worklist(tmp_path):
+    with make_session_factory(make_engine(tmp_path / "a.db"))() as s:
+        r = apply_decisions(s, {"5": None}, {}, "auto", "claude", {5: "Src 5"})
+        assert r == {"hold": 1}
+        assert s.get(NameMapping, 5).status == "hold"
+        assert mapping_lookup(s)(5) is None
+
+
 def test_old_db_file_gains_new_columns(tmp_path):
     path = tmp_path / "old.db"
     con = sqlite3.connect(path)
