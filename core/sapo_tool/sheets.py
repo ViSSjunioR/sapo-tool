@@ -94,6 +94,18 @@ def open_worksheet(sheet_id: str, tab_gid: int, service_account_file: Path | Non
         ) from exc
     except gspread.exceptions.WorksheetNotFound as exc:
         raise SheetError(f"Sheet sao kê không có tab gid={tab_gid}") from exc
+    except PermissionError as exc:
+        # gspread raises a bare PermissionError on 403; the APIError is the cause.
+        cause = exc.__cause__
+        if cause is not None and "has not been used in project" in str(cause):
+            raise SheetError(
+                "Google Sheets API chưa được bật cho project của service account. "
+                "Vào Google Cloud → APIs & Services → Library → bật Google Sheets API, "
+                "chờ vài phút rồi thử lại."
+            ) from exc
+        raise SheetError(
+            "Không có quyền mở sheet sao kê: hãy share sheet (Editor) cho email service account"
+        ) from exc
     except gspread.exceptions.APIError as exc:
         raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
 
