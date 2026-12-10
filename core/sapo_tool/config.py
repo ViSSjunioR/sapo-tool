@@ -69,6 +69,7 @@ class Sapo(BaseModel):
     page_limit: int = 250
     request_interval_seconds: float = 1.0
     max_retries: int = 3
+    browser_channel: str = "chrome"  # installed Google Chrome; "" = bundled Chromium
 
 
 class Tool2(BaseModel):

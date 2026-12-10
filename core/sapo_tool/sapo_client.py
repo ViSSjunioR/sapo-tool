@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
@@ -174,8 +176,11 @@ class SapoBrowser:
         self.profile_dir.mkdir(parents=True, exist_ok=True)
         self._pw = sync_playwright().start()
         try:
+            # Installed Chrome, the same binary as --login, so the saved session is readable.
             self.context = self._pw.chromium.launch_persistent_context(
-                str(self.profile_dir), headless=self.headless
+                str(self.profile_dir),
+                channel=self.settings.sapo.browser_channel or None,
+                headless=self.headless,
             )
         except Exception as exc:
             self._pw.stop()
@@ -211,13 +216,45 @@ class SapoBrowser:
         )
 
 
+_CHROME_CANDIDATES = (
+    Path(os.environ.get("PROGRAMFILES", r"C:\Program Files"))
+    / "Google/Chrome/Application/chrome.exe",
+    Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"))
+    / "Google/Chrome/Application/chrome.exe",
+    Path(os.environ.get("LOCALAPPDATA", ".")) / "Google/Chrome/Application/chrome.exe",
+)
+
+
+def find_chrome() -> Path:
+    for p in _CHROME_CANDIDATES:
+        if p.is_file():
+            return p
+    raise SapoError("Không tìm thấy Google Chrome trên máy. Hãy cài Chrome.")
+
+
 def _login(settings: Settings, profile_dir: Path) -> None:
-    with SapoBrowser(settings, profile_dir, headless=False) as b:
-        page = b.context.pages[0] if b.context.pages else b.context.new_page()
-        page.goto(settings.stores.source.base_url + "/admin")
-        b.context.new_page().goto(settings.stores.target.base_url + "/admin")
-        print("Đăng nhập cả 2 cửa hàng trong cửa sổ vừa mở.")
-        input("Xong thì quay lại đây và nhấn Enter để lưu phiên... ")
+    """Open an ordinary Chrome window on the tool profile; a person logs in by hand."""
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.Popen(
+        [
+            str(find_chrome()),
+            f"--user-data-dir={profile_dir}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            settings.stores.source.base_url + "/admin",
+            settings.stores.target.base_url + "/admin",
+        ]
+    )
+    print("Đã mở Chrome (hồ sơ riêng của tool). Đăng nhập cả 2 cửa hàng Sapo,")
+    print("rồi ĐÓNG HẲN cửa sổ Chrome đó để lưu phiên. Đang chờ...")
+    started = time.monotonic()
+    proc.wait()
+    if time.monotonic() - started < 5:
+        print(
+            "Chrome đóng ngay: có thể một cửa sổ dùng hồ sơ này đang mở sẵn. "
+            "Đóng nó rồi chạy lại."
+        )
+        return
     print("Đã lưu phiên đăng nhập. Thử: python -m sapo_tool.sapo_client --ping")
 
 

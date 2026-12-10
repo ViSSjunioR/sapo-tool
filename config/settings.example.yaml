@@ -48,6 +48,7 @@ sapo:
   page_limit: 250
   request_interval_seconds: 1.0
   max_retries: 3
+  browser_channel: chrome        # Chrome thật đã cài trên máy (cùng bản với lúc --login)
 
 tool2:
   auto_run_minutes: 0            # 0 = tắt; người dùng chọn dòng rồi bấm Tạo đơn (decisions #16)
