@@ -1,0 +1,200 @@
+"""SQLite schema (SQLAlchemy 2.0). See docs/architecture.md, section "Dữ liệu"."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    create_engine,
+    event,
+)
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+
+
+class UTCDateTime(TypeDecorator):
+    """Stores naive UTC in SQLite, always returns aware UTC datetimes."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("Datetime must be timezone-aware")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else value.replace(tzinfo=UTC)
+
+
+class DecimalText(TypeDecorator):
+    """Exact decimal stored as text (SQLite has no exact decimal type)."""
+
+    impl = String
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else str(Decimal(value))
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else Decimal(value)
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class StatementLineRow(Base):
+    __tablename__ = "statement_lines"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    sheet_id: Mapped[str] = mapped_column(String(100))
+    row: Mapped[int] = mapped_column(Integer)
+    time_utc: Mapped[datetime] = mapped_column(UTCDateTime)
+    amount: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(Text)
+    status_in_sheet: Mapped[str | None] = mapped_column(String(50))
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SourceOrderRow(Base):
+    __tablename__ = "source_orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(50))
+    created_on_utc: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    status: Mapped[str] = mapped_column(String(30))
+    total: Mapped[int] = mapped_column(Integer)
+    transfer_amount: Mapped[int] = mapped_column(Integer, index=True)
+    lines_json: Mapped[list] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class FetchState(Base):
+    __tablename__ = "fetch_state"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    fetched_until_utc: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class QueueOrderRow(Base):
+    __tablename__ = "queue_orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    statement_key: Mapped[str] = mapped_column(
+        ForeignKey("statement_lines.key"), unique=True, index=True
+    )
+    source_order_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    source_order_code: Mapped[str | None] = mapped_column(String(50))
+    candidate_ids: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    vanlieu_order_id: Mapped[int | None] = mapped_column(Integer)
+    vanlieu_order_code: Mapped[str | None] = mapped_column(String(50))
+    approved_by: Mapped[str | None] = mapped_column(String(100))
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    lines: Mapped[list[QueueLineRow]] = relationship(
+        back_populates="queue_order",
+        cascade="all, delete-orphan",
+        order_by="QueueLineRow.position",
+    )
+
+
+class QueueLineRow(Base):
+    __tablename__ = "queue_lines"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    queue_order_id: Mapped[int] = mapped_column(
+        ForeignKey("queue_orders.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    source_variant_id: Mapped[int] = mapped_column(Integer)
+    source_name: Mapped[str] = mapped_column(Text)
+    unit: Mapped[str | None] = mapped_column(String(50))
+    quantity: Mapped[Decimal] = mapped_column(DecimalText)
+    source_price: Mapped[int] = mapped_column(Integer)
+    target_variant_id: Mapped[int | None] = mapped_column(Integer)
+    target_name: Mapped[str | None] = mapped_column(Text)
+    price: Mapped[int] = mapped_column(Integer)
+    line_amount: Mapped[int] = mapped_column(Integer)
+    issues: Mapped[list] = mapped_column(JSON, default=list)
+
+    queue_order: Mapped[QueueOrderRow] = relationship(back_populates="lines")
+
+
+class NameMapping(Base):
+    __tablename__ = "name_mappings"
+
+    source_variant_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target_variant_id: Mapped[int] = mapped_column(Integer)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(20))  # auto | confirmed | rejected
+    by: Mapped[str | None] = mapped_column(String(100))
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Exclusion(Base):
+    __tablename__ = "exclusions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rule_text: Mapped[str] = mapped_column(Text)
+    store: Mapped[str] = mapped_column(String(50))  # source | target
+    variant_id: Mapped[int] = mapped_column(Integer)
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Run(Base):
+    __tablename__ = "runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tool: Mapped[str] = mapped_column(String(20))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
+    summary: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+def make_engine(url_or_path: str | Path) -> Engine:
+    url = str(url_or_path)
+    if "://" not in url:
+        Path(url).parent.mkdir(parents=True, exist_ok=True)
+        url = f"sqlite:///{url}"
+    engine = create_engine(url)
+
+    @event.listens_for(engine, "connect")
+    def _fk_on(dbapi_conn, _record):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+
+    Base.metadata.create_all(engine)
+    return engine
+
+
+def make_session_factory(engine: Engine) -> sessionmaker:
+    return sessionmaker(engine, expire_on_commit=False)

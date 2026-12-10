@@ -1,11 +1,10 @@
 # Tiến độ
 
 ## Việc tiếp theo
-Kế hoạch tool 1 (decisions #11–#16):
-1. `config`, `models`, `money`, `timeutil` + test (không cần Sapo/Google).
-2. `linker` (ghép giờ gần nhất, so prepayment chuyển khoản) + `validator` + test fixtures.
-3. `db`/`repo`: statement_lines (khóa hash), source_orders, fetch_state, queue; test chạy
-   lại không nhân đôi.
+Kế hoạch tool 1 (decisions #11–#16). Bước 1–3 xong (55 test):
+1. ~~`config`, `models`, `money`, `timeutil`~~
+2. ~~`linker` + `validator`~~
+3. ~~`db`/`repo` (chạy lại không nhân đôi, không đụng hàng chờ đã khóa)~~
 4. `sapo_client --ping` → `source_orders` tải tăng dần → `sheets.read_statement`.
 5. `catalog` (giá bán lẻ + tồn vanlieu165) + `mapping.lookup`.
 6. `tool1_prepare.prepare(date)` + CLI `--dry-run`; thử ngày 2026-12-08.
@@ -13,8 +12,13 @@ Kế hoạch tool 1 (decisions #11–#16):
 
 ## Câu hỏi mở
 - Mỗi ngày một file sao kê mới, hay dán tiếp vào cùng một file?
-- Cột F (trạng thái) và G/H/I trên sheet sao kê có đang trống để tool ghi không?
-  Đề xuất: chỉ tool 2 ghi cột F (Đang tạo/Đã tạo/Lỗi); "Cần xem lại" chỉ hiện trên web.
+- Cột F trên sheet sao kê là **dropdown**: cần danh sách giá trị chính xác để
+  `status_values` trong settings.yaml khớp nguyên văn. G/H/I có trống để tool ghi không?
+  Đề xuất: chỉ tool 2 ghi cột F; "Cần xem lại" chỉ hiện trên web.
+- Giai đoạn 5: sale sửa món ghép trên web phải lưu vào `name_mappings` (confirmed), nếu
+  không thì lần "Tải dữ liệu" sau tính lại sẽ mất chỉnh sửa (hàng `needs_review` chưa khóa).
+- Tồn của variant packsize (Lốc/Thùng) trên vanlieu165: kiểm tra `available` nằm ở variant
+  nào khi tải catalog thật (bước 5).
 - Máy nào làm máy chủ luôn bật?
 
 ## Chuẩn bị của người dùng
@@ -38,5 +42,7 @@ Kế hoạch tool 1 (decisions #11–#16):
 ## Nhật ký
 - 2026-12-08: khảo sát API sản phẩm/đơn 2 cửa hàng, bắt payload tạo đơn POS, đọc sheet.
 - 2026-12-10: chốt quy trình 2 tool + người duyệt, giao diện React, cấu trúc repo.
+- 2026-12-10: code bước 1–3 tool 1: config, money, timeutil, models, linker, validator,
+  db, repo + test. `.env.example` bị chặn đọc → biến môi trường làm ở bước 4.
 - 2026-12-10: chốt chi tiết tool 1 (decisions #11–#16): khóa hash, so prepayment chuyển
   khoản, giá vanlieu165, giờ gần nhất, tải tăng dần, luồng Tải dữ liệu → chọn → Tạo đơn.

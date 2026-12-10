@@ -1,0 +1,235 @@
+"""Read/write the queue. Every write is idempotent so tool 1 can run many times a day."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import asdict
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .db import (
+    Exclusion,
+    FetchState,
+    NameMapping,
+    QueueLineRow,
+    QueueOrderRow,
+    SourceOrderRow,
+    StatementLineRow,
+)
+from .models import LOCKED_STATUSES, Draft, SourceLine, SourceOrder, StatementLine
+from .validator import MappingLookup
+
+_LOCKED = [s.value for s in LOCKED_STATUSES]
+
+
+# --- statement lines -------------------------------------------------------
+
+
+def upsert_statement_lines(
+    session: Session, day: date, sheet_id: str, lines: Iterable[StatementLine]
+) -> int:
+    """Insert new lines; refresh the sheet row of known ones. Returns the count of new lines."""
+    new = 0
+    for line in lines:
+        row = session.get(StatementLineRow, line.key)
+        if row is None:
+            session.add(
+                StatementLineRow(
+                    key=line.key,
+                    day=day,
+                    sheet_id=sheet_id,
+                    row=line.row,
+                    time_utc=line.time_utc,
+                    amount=line.amount,
+                    description=line.description,
+                )
+            )
+            new += 1
+        else:
+            row.row = line.row
+            row.sheet_id = sheet_id
+    session.flush()
+    return new
+
+
+def statement_lines_for_day(session: Session, day: date) -> list[StatementLine]:
+    rows = session.scalars(
+        select(StatementLineRow)
+        .where(StatementLineRow.day == day)
+        .order_by(StatementLineRow.time_utc, StatementLineRow.key)
+    )
+    return [
+        StatementLine(
+            key=r.key, row=r.row, time_utc=r.time_utc, amount=r.amount, description=r.description
+        )
+        for r in rows
+    ]
+
+
+# --- source orders ---------------------------------------------------------
+
+
+def _line_to_json(line: SourceLine) -> dict:
+    d = asdict(line)
+    d["quantity"] = str(line.quantity)
+    return d
+
+
+def _line_from_json(d: dict) -> SourceLine:
+    return SourceLine(**{**d, "quantity": Decimal(d["quantity"])})
+
+
+def upsert_source_orders(session: Session, orders: Iterable[SourceOrder]) -> int:
+    """Insert new orders, update known ones (status may change). Returns the count of new."""
+    new = 0
+    for o in orders:
+        row = session.get(SourceOrderRow, o.id)
+        values = {
+            "code": o.code,
+            "created_on_utc": o.created_on_utc,
+            "status": o.status,
+            "total": o.total,
+            "transfer_amount": o.transfer_amount,
+            "lines_json": [_line_to_json(line) for line in o.lines],
+        }
+        if row is None:
+            session.add(SourceOrderRow(id=o.id, **values))
+            new += 1
+        else:
+            for k, v in values.items():
+                setattr(row, k, v)
+    session.flush()
+    return new
+
+
+def _order_from_row(r: SourceOrderRow) -> SourceOrder:
+    return SourceOrder(
+        id=r.id,
+        code=r.code,
+        created_on_utc=r.created_on_utc,
+        status=r.status,
+        total=r.total,
+        transfer_amount=r.transfer_amount,
+        lines=tuple(_line_from_json(d) for d in r.lines_json),
+    )
+
+
+def source_orders_between(session: Session, start: datetime, end: datetime) -> list[SourceOrder]:
+    rows = session.scalars(
+        select(SourceOrderRow)
+        .where(SourceOrderRow.created_on_utc >= start, SourceOrderRow.created_on_utc <= end)
+        .order_by(SourceOrderRow.created_on_utc, SourceOrderRow.id)
+    )
+    return [_order_from_row(r) for r in rows]
+
+
+# --- fetch cursor (decisions #15) ------------------------------------------
+
+
+def get_fetched_until(session: Session, day: date) -> datetime | None:
+    state = session.get(FetchState, day)
+    return state.fetched_until_utc if state else None
+
+
+def set_fetched_until(session: Session, day: date, until: datetime) -> None:
+    state = session.get(FetchState, day)
+    if state is None:
+        session.add(FetchState(day=day, fetched_until_utc=until))
+    elif until > state.fetched_until_utc:
+        state.fetched_until_utc = until
+    session.flush()
+
+
+# --- queue -----------------------------------------------------------------
+
+
+def locked_statement_keys(session: Session) -> set[str]:
+    return set(
+        session.scalars(
+            select(QueueOrderRow.statement_key).where(QueueOrderRow.status.in_(_LOCKED))
+        )
+    )
+
+
+def locked_source_order_ids(session: Session) -> set[int]:
+    """Source orders already used by an approved/created/... entry: never link them again."""
+    return set(
+        session.scalars(
+            select(QueueOrderRow.source_order_id).where(
+                QueueOrderRow.status.in_(_LOCKED), QueueOrderRow.source_order_id.is_not(None)
+            )
+        )
+    )
+
+
+SaveResult = Literal["inserted", "updated", "locked"]
+
+
+def save_draft(session: Session, draft: Draft, source_order_code: str | None) -> SaveResult:
+    """Write a draft into the queue unless its entry is locked (decisions: rerun is safe)."""
+    row = session.scalar(
+        select(QueueOrderRow).where(QueueOrderRow.statement_key == draft.statement_key)
+    )
+    if row is not None and row.status in _LOCKED:
+        return "locked"
+
+    result: SaveResult = "updated"
+    if row is None:
+        row = QueueOrderRow(statement_key=draft.statement_key)
+        session.add(row)
+        result = "inserted"
+
+    row.source_order_id = draft.source_order_id
+    row.source_order_code = source_order_code
+    row.candidate_ids = list(draft.candidate_ids)
+    row.status = draft.status.value
+    row.reasons = [r.value for r in draft.reasons]
+    row.total = draft.total
+    row.error = None
+    row.lines = [
+        QueueLineRow(
+            position=i,
+            source_variant_id=dl.source.variant_id,
+            source_name=dl.source.variant_name or dl.source.product_name,
+            unit=dl.source.unit,
+            quantity=dl.quantity,
+            source_price=dl.source.price,
+            target_variant_id=dl.target.id if dl.target else None,
+            target_name=dl.target.name if dl.target else None,
+            price=dl.price,
+            line_amount=dl.line_amount,
+            issues=[r.value for r in dl.issues],
+        )
+        for i, dl in enumerate(draft.lines)
+    ]
+    session.flush()
+    return result
+
+
+# --- mapping & exclusions --------------------------------------------------
+
+
+def mapping_lookup(session: Session) -> MappingLookup:
+    """Snapshot of usable mappings (auto or confirmed, never rejected)."""
+    table = dict(
+        session.execute(
+            select(NameMapping.source_variant_id, NameMapping.target_variant_id).where(
+                NameMapping.status.in_(["auto", "confirmed"])
+            )
+        ).all()
+    )
+    return table.get
+
+
+def excluded_ids(session: Session) -> tuple[set[int], set[int]]:
+    """(source variant ids, target variant ids) of confirmed exclusions."""
+    rows = session.execute(
+        select(Exclusion.store, Exclusion.variant_id).where(Exclusion.confirmed.is_(True))
+    ).all()
+    source = {vid for store, vid in rows if store == "source"}
+    target = {vid for store, vid in rows if store == "target"}
+    return source, target

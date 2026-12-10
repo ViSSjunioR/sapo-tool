@@ -21,7 +21,7 @@ sheets:
     default_id: 1G_ZWGHXYRyoNJCYomOBy06c7XU_Ap2hzTVkSKKpmazA
     tab_gid: 0
     columns:
-      no: A
+      "no": A            # quoted: bare `no` is YAML false
       time: B            # dd-mm-yyyy hh:mm:ss, giờ VN
       description: C
       debit: D

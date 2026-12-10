@@ -18,7 +18,9 @@
 | `catalog.py` | Tải variants 2 cửa hàng → `data/catalog_<store>.json` + bảng DB |
 | `mapping.py` | Chuẩn hóa tên (bỏ dấu, tách quy cách), rapidfuzz lấy ứng viên, tra/ghi bảng ánh xạ; mở rộng danh sách loại trừ |
 | `linker.py` | Ghép dòng sao kê ↔ đơn gốc (quy tắc ở decisions #6) |
-| `validator.py` | Đánh giá một đơn chờ → `ready` hoặc `needs_review` + danh sách lý do |
+| `validator.py` | Dựng đơn nháp (giá vanlieu165) và đánh giá → `ready` hoặc `needs_review` + lý do |
+| `models.py`, `money.py`, `timeutil.py`, `config.py` | Đối tượng dữ liệu, tiền `int`, giờ UTC↔VN, đọc settings.yaml |
+| `db.py`, `repo.py` | Bảng SQLite (SQLAlchemy) và các hàm đọc/ghi idempotent |
 | `order_builder.py` | Dựng payload `orders/pos.json` từ đơn chờ đã hợp lệ |
 | `source_orders.py` | Tải đơn bachoavanlieu theo khoảng giờ, lọc hủy/không chuyển khoản, lưu DB |
 | `tool1_prepare.py` | Hàm `prepare(date)` (backend gọi) + CLI: tải tăng dần, ghép, đánh giá, ghi hàng chờ |
@@ -27,8 +29,9 @@
 ## Dữ liệu (SQLite)
 - `statement_lines`: id (hash giờ + số tiền + nội dung, decisions #11), date, sheet_id,
   row, time_utc, amount, description, status_in_sheet
-- `source_orders`: id, code, created_on_utc, transfer_amount, total, status, raw (JSON),
-  linked_statement_line_id
+- `source_orders`: id, code, created_on_utc, status, total, transfer_amount, lines_json
+  (không lưu thông tin khách). Đơn đã dùng = `source_order_id` của hàng chờ đã khóa
+  (`approved`/`creating`/`created`/`error`/`skipped`); tool 1 không ghi đè hàng chờ đã khóa.
 - `fetch_state`: date, fetched_until_utc (mốc tải đơn gốc lần cuối, decisions #15)
 - `queue_orders`: id, statement_line_id, source_order_id/code, status
   (`ready` | `needs_review` | `approved` | `creating` | `created` | `error` | `skipped`),
