@@ -1,0 +1,39 @@
+[project]
+name = "sapo-tool"
+version = "0.1.0"
+description = "Tạo đơn POS vanlieu165 từ sao kê, bám đơn gốc bachoavanlieu"
+requires-python = ">=3.11"
+dependencies = [
+  "playwright>=1.45",
+  "gspread>=6.0",
+  "google-auth>=2.29",
+  "rapidfuzz>=3.9",
+  "Unidecode>=1.3",
+  "PyYAML>=6.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "SQLAlchemy>=2.0",
+  "fastapi>=0.111",
+  "uvicorn[standard]>=0.30",
+  "passlib[bcrypt]>=1.7",
+  "itsdangerous>=2.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.2", "ruff>=0.5", "httpx>=0.27"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["core", "."]
+include = ["sapo_tool*", "backend*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["core", "."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

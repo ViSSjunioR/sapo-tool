@@ -1,0 +1,52 @@
+# Copy thành config/settings.yaml. Không chứa bí mật (bí mật để trong .env).
+
+stores:
+  source:
+    name: bachoavanlieu
+    base_url: https://bachoavanlieu.mysapogo.com
+  target:
+    name: vanlieu165
+    base_url: https://vanlieu165.mysapogo.com
+    location_id: 785056
+    source_id: 8809632
+    price_list_id: 2374621
+    assignee_id: 1279770
+    payment_method_id: 3661213      # "Chuyển khoản"
+    payment_method_name: Chuyển khoản
+
+sheets:
+  exclusions_id: 14OJjUwwlbTMPKS7HxqlepnxNB05KPiNbKcccEdqml10
+  statement:
+    # ID file sao kê truyền qua tham số --sheet nếu mỗi ngày một file
+    default_id: 1G_ZWGHXYRyoNJCYomOBy06c7XU_Ap2hzTVkSKKpmazA
+    tab_gid: 0
+    columns:
+      no: A
+      time: B            # dd-mm-yyyy hh:mm:ss, giờ VN
+      description: C
+      debit: D
+      credit: E          # số tiền, dạng "276,000.00"
+      status: F
+      target_code: G
+      source_code: H
+      note: I
+    status_values:
+      creating: Đang tạo
+      created: Đã tạo
+      needs_review: Cần xem lại
+      error: Lỗi
+
+matching:
+  timezone: Asia/Ho_Chi_Minh
+  window_before_minutes: 60
+  window_after_minutes: 10
+  transfer_payment_method_ids: [203194, 3666001, 1813364, 2914874, 3347565, 3347566]
+  fuzzy_candidates: 10
+
+sapo:
+  page_limit: 250
+  request_interval_seconds: 1.0
+  max_retries: 3
+
+tool2:
+  auto_run_minutes: 10

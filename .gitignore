@@ -1,0 +1,34 @@
+# Bí mật và phiên đăng nhập
+.env
+*.sa.json
+secrets/
+chrome-profile/
+*-profile/
+
+# Dữ liệu chạy
+data/
+*.db
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Cấu hình máy
+config/settings.yaml
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pytest:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(ruff:*)",
+      "Bash(python -m sapo_tool.tool1_prepare:*)",
+      "Bash(python -m sapo_tool.tool2_create --dry-run:*)",
+      "Bash(python -m sapo_tool.catalog:*)",
+      "Bash(python -m sapo_tool.sapo_client --ping)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(npm run lint:*)",
+      "Bash(npm run build)",
+      "Bash(npm run test:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Read(**/*.sa.json)",
+      "Read(./chrome-profile/**)"
+    ]
+  }
+}

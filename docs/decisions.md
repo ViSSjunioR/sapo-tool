@@ -1,0 +1,31 @@
+# Quyết định đã chốt
+
+Thêm quyết định mới ở cuối, kèm ngày. Không xóa quyết định cũ; nếu thay đổi, ghi
+"thay cho #N".
+
+1. **(2026-12-08) Đơn vanlieu165 bám món thật của đơn gốc bachoavanlieu.** Món được ghép
+   sang đúng sản phẩm tương ứng trên vanlieu165 (tên có thể khác nhau). Tool không thêm
+   hay thay món để tổng tiền khớp sao kê.
+2. **(2026-12-08) Dòng không đạt → `needs_review`, không tự tạo.** Các lý do: không tìm
+   thấy đơn gốc; nhiều đơn gốc cùng khớp; món chưa ghép được; món thuộc danh sách loại
+   trừ; món không đủ tồn; tổng lệch số tiền sao kê.
+3. **(2026-12-08) Món loại trừ không bao giờ xuất hiện trong đơn tạo ra.** Danh sách loại
+   trừ (Google Sheet, mô tả theo nhóm) được đổi thành danh sách variant cụ thể, người dùng
+   duyệt, lưu trong DB.
+4. **(2026-12-08) Không dùng API key Anthropic.** Ghép tên theo nghĩa: rapidfuzz lọc
+   ứng viên → Claude (phiên Claude Code) chọn → lưu bảng ánh xạ. Chạy hằng ngày chỉ tra
+   bảng ánh xạ; tên mới đưa ra để ghép bổ sung.
+5. **(2026-12-08) Không ghép sản phẩm bằng SKU/barcode.** SKU "PVN…" hai cửa hàng không
+   cùng nghĩa; barcode vanlieu165 là mã nội bộ. Ghép theo tên + đơn vị (packsize) + giá.
+6. **(2026-12-08) Ghép sao kê ↔ đơn gốc**: chỉ đơn có phương thức chuyển khoản, cùng số
+   tiền, tạo trong khoảng [giờ tiền về − 60 phút, giờ tiền về + 10 phút], chưa từng được
+   ghép. Thử 52 dòng: 75% khớp đúng 1 đơn.
+7. **(2026-12-10) Chỉ tool 2 gọi API tạo đơn.** Tool 1 chỉ chuẩn bị + đánh giá.
+   Tool 2 luôn kiểm tra lại (tổng = sao kê, không món loại trừ, đủ tồn) trước khi tạo.
+8. **(2026-12-10) Chống tạo trùng**: ghi mã dòng sao kê vào `note` của đơn; trước khi
+   tạo, tìm đơn theo mã đó trên vanlieu165. Trạng thái `creating` được ghi trước khi gọi API.
+9. **(2026-12-10) Có giao diện web cho sale** (FastAPI + React). Hàng chờ lưu SQLite thay vì
+   Google Sheets; sheet sao kê vẫn là nguồn vào và nhận trạng thái ở cột F.
+10. **(2026-12-10) Chạy trên một máy chủ luôn bật, đã đăng nhập Sapo.** Sale truy cập qua
+    mạng nội bộ; truy cập từ xa thì qua Tailscale/Cloudflare Tunnel + đăng nhập.
+    Không mở thẳng ra internet.
