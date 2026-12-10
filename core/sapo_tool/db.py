@@ -155,9 +155,12 @@ class NameMapping(Base):
     __tablename__ = "name_mappings"
 
     source_variant_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    target_variant_id: Mapped[int] = mapped_column(Integer)
+    target_variant_id: Mapped[int] = mapped_column(Integer)  # 0 when status = no_match
+    source_name: Mapped[str | None] = mapped_column(Text)
+    target_name: Mapped[str | None] = mapped_column(Text)
     confidence: Mapped[float | None] = mapped_column(Float)
-    status: Mapped[str] = mapped_column(String(20))  # auto | confirmed | rejected
+    # auto (Claude picked) | confirmed (a person) | rejected | no_match (nothing at vanlieu165)
+    status: Mapped[str] = mapped_column(String(20))
     by: Mapped[str | None] = mapped_column(String(100))
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -198,7 +201,23 @@ def make_engine(url_or_path: str | Path) -> Engine:
         cur.close()
 
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     return engine
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """Tiny forward-only migration: add columns that the models gained since the file
+    was created (as nullable; SQLite cannot add NOT NULL without a default)."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have:
+                    ddl = col.type.compile(dialect=engine.dialect)
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'))
 
 
 def make_session_factory(engine: Engine) -> sessionmaker:
