@@ -21,6 +21,7 @@ class Reason(StrEnum):
     OUT_OF_STOCK = "out_of_stock"
     AMOUNT_MISMATCH = "amount_mismatch"
     SOURCE_RETURNED = "source_returned"
+    CASH_PICK = "cash_pick"
 
 
 REASON_LABELS: dict[Reason, str] = {
@@ -31,6 +32,7 @@ REASON_LABELS: dict[Reason, str] = {
     Reason.OUT_OF_STOCK: "Có món không đủ tồn",
     Reason.AMOUNT_MISMATCH: "Tổng đơn lệch số tiền sao kê",
     Reason.SOURCE_RETURNED: "Đơn gốc đã trả hàng",
+    Reason.CASH_PICK: "Bán tiền mặt: chọn đơn gốc hoặc tự nhập món",
 }
 
 
@@ -65,19 +67,23 @@ class StatementLine:
     amount: int
     description: str
     sheet_status: str = ""  # column F as read; not part of the key
+    kind: str = "transfer"  # "transfer" (statement tab) | "cash" (cash tab, decisions #28)
 
 
 def _normalize_description(text: str) -> str:
     return " ".join(text.split())
 
 
-def statement_key(time_utc: datetime, amount: int, description: str, occurrence: int = 0) -> str:
+def statement_key(
+    time_utc: datetime, amount: int, description: str, occurrence: int = 0, kind: str = "transfer"
+) -> str:
     """Stable id of a statement line: hash of time + amount + description (decisions #11).
 
     `occurrence` separates fully identical lines (same second, amount and text).
+    Cash lines get their own prefix so they never collide with transfer lines.
     """
     raw = "|".join(
-        [
+        ([kind] if kind != "transfer" else []) + [
             ensure_utc(time_utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             str(amount),
             _normalize_description(description),
@@ -89,6 +95,7 @@ def statement_key(time_utc: datetime, amount: int, description: str, occurrence:
 
 def make_statement_lines(
     rows: Iterable[tuple[int, datetime, int, str] | tuple[int, datetime, int, str, str]],
+    kind: str = "transfer",
 ) -> list[StatementLine]:
     """Build StatementLines from (row, time_utc, amount, description[, sheet_status])
     in sheet order."""
@@ -100,12 +107,13 @@ def make_statement_lines(
         seen[ident] += 1
         lines.append(
             StatementLine(
-                key=statement_key(time_utc, amount, description, occurrence),
+                key=statement_key(time_utc, amount, description, occurrence, kind),
                 row=row,
                 time_utc=ensure_utc(time_utc),
                 amount=amount,
                 description=description,
                 sheet_status=rest[0] if rest else "",
+                kind=kind,
             )
         )
     return lines

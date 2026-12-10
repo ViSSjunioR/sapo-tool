@@ -214,3 +214,25 @@ def test_fetch_modes(client):
     assert job["details"]["orders_fetched"] == 0
     r = client.post("/api/fetch", json={"date": "2026-12-10", "mode": "orders"})
     assert r.status_code == 200 and r.json()["label"] == "Tải đơn Sapo ngày 10-12-2026"
+
+
+def test_payment_and_manual_items(client):
+    login(client)
+    run_fetch(client)
+    pm = client.get("/api/payment-methods").json()
+    assert {m["name"] for m in pm["methods"]} >= {"Chuyển khoản", "Tiền mặt"}
+    day = client.get("/api/day?date=2026-12-10").json()
+    a = next(r for r in day["rows"] if r["description"] == "A chuyen tien")
+    assert (a["kind"], a["payment_method_name"], a["manual"]) == ("transfer", "Chuyển khoản", False)
+
+    url = f"/api/queue/{a['queue_id']}"
+    d = client.patch(f"{url}/payment", json={"payment_method_id": pm["defaults"]["cash"]}).json()
+    assert d["payment_method_name"] == "Tiền mặt" and d["payment_edited"]
+    assert client.patch(f"{url}/payment", json={"payment_method_id": 1}).status_code == 409
+
+    d = client.put(f"{url}/manual", json={"items": [{"target_id": 102, "quantity": "1", "price": 25000}]}).json()
+    assert d["manual"] and d["total"] == 25000 and d["status"] == "ready"
+    assert d["lines"][0]["target_name"] == "Bánh gạo One One 150g"
+    assert d["payment_method_name"] == "Tiền mặt"  # kept
+    d = client.put(f"{url}/manual", json={"items": None}).json()
+    assert not d["manual"] and d["source_order_id"] is not None

@@ -21,6 +21,28 @@ def parse_statement_time(text: str) -> datetime:
     raise ValueError(f"Giờ sao kê không hợp lệ: {text!r}")
 
 
+_CLOCK_FORMATS = ("%H:%M:%S", "%H:%M", "%Hh%M", "%Hh")
+
+
+def parse_cash_time(text: str, day: date) -> datetime:
+    """Time on the cash tab: a full statement time, or only a clock time on `day`, or
+    empty (start of `day`). Market sales are written down roughly (decisions #28)."""
+    s = text.strip()
+    if not s:
+        return datetime.combine(day, datetime.min.time(), VN_TZ).astimezone(UTC)
+    try:
+        return parse_statement_time(s)
+    except ValueError:
+        pass
+    for fmt in _CLOCK_FORMATS:
+        try:
+            clock = datetime.strptime(s.lower(), fmt).time()
+        except ValueError:
+            continue
+        return datetime.combine(day, clock, VN_TZ).astimezone(UTC)
+    raise ValueError(f"Giờ bán không hợp lệ: {text!r}")
+
+
 def parse_sapo_time(text: str) -> datetime:
     """Parse a Sapo ISO time such as '2026-12-08T10:41:16Z' into UTC."""
     dt = datetime.fromisoformat(text)

@@ -77,6 +77,8 @@ Logic sửa/duyệt nằm trong `core/sapo_tool/review.py`; tìm sản phẩm tr
   · `POST /api/mappings` {source_variant_id, target_variant_id (0 = không có bên 165)} →
   `confirmed` và tính lại các dòng đang mở có món đó · `DELETE /api/mappings/{id}` ·
   `GET /api/mappings/recent`
+- `GET /api/payment-methods`; `PATCH /api/queue/{id}/payment` {payment_method_id|null};
+  `PUT /api/queue/{id}/manual` {items: [{target_id, quantity, price|null}] | null} (#28)
 - `POST /api/create` {statement_keys, dry_run} – tool 2 chạy nền (#26); kết quả từng dòng
   trong `GET /api/job`
 

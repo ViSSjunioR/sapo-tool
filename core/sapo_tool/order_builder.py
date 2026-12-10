@@ -21,9 +21,12 @@ class OrderLine:
     price: int
 
 
-def note_for(statement_key: str, source_code: str | None, amount: int) -> str:
+def note_for(
+    statement_key: str, source_code: str | None, amount: int, kind: str = "transfer"
+) -> str:
     src = f" · đơn gốc {source_code}" if source_code else ""
-    return f"[SK {statement_key}] Tạo từ sao kê {amount:,}đ{src}".replace(",", ".")
+    what = "bán tiền mặt" if kind == "cash" else "sao kê"
+    return f"[SK {statement_key}] Tạo từ {what} {amount:,}đ{src}".replace(",", ".")
 
 
 def has_key(note: str | None, statement_key: str) -> bool:
@@ -40,7 +43,10 @@ def build_pos_order(
     note: str,
     store: TargetStore,
     send_variant: bool = False,
+    payment: tuple[int, str] | None = None,
 ) -> dict:
+    """payment: (method id, name); default the store's transfer method."""
+    pay_id, pay_name = payment or (store.payment_method_id, store.payment_method_name)
     if not lines:
         raise ValueError("an order needs at least one line")
     items = []
@@ -82,11 +88,11 @@ def build_pos_order(
             "order_line_items": items,
             "prepayments": [
                 {
-                    "payment_method_id": store.payment_method_id,
+                    "payment_method_id": pay_id,
                     "amount": total,
                     "paid_amount": total,
                     "returned_amount": 0,
-                    "payment_method_name": store.payment_method_name,
+                    "payment_method_name": pay_name,
                     "operation_system": "web",
                 }
             ],

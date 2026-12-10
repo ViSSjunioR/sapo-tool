@@ -154,7 +154,7 @@ class CreateSummary:
         return "\n".join(out)
 
 
-SheetFor = Callable[[date], LiveStatement]
+SheetFor = Callable[[date, str], LiveStatement]  # (day, "transfer" | "cash")
 
 
 def run_create(
@@ -179,7 +179,8 @@ def run_create(
     summary = CreateSummary(dry_run=dry_run)
     used: dict[int, Decimal] = defaultdict(Decimal)
     live_targets = _LessStock(targets, used)
-    sheets: dict[date, LiveStatement | SheetError] = {}
+    sheets: dict[tuple[date, str], LiveStatement | SheetError] = {}
+    store = settings.stores.target
 
     rows = session.execute(
         select(QueueOrderRow, StatementLineRow)
@@ -203,12 +204,13 @@ def run_create(
             continue
 
         # 1. The line on the live sheet.
-        if line.day not in sheets:
+        kind = line.kind or "transfer"
+        if (line.day, kind) not in sheets:
             try:
-                sheets[line.day] = sheet_for(line.day)
+                sheets[line.day, kind] = sheet_for(line.day, kind)
             except SheetError as exc:
-                sheets[line.day] = exc
-        sheet = sheets[line.day]
+                sheets[line.day, kind] = exc
+        sheet = sheets[line.day, kind]
         try:
             if isinstance(sheet, SheetError):
                 raise sheet
@@ -259,6 +261,12 @@ def run_create(
             out.result, out.message = "needs_review", labels
             continue
 
+        pay_id = review.payment_method_id(row, kind, store)
+        method = store.method(pay_id) if pay_id is not None else None
+        if method is None:
+            out.result = "error"
+            out.message = "Chưa cấu hình phương thức thanh toán cho dòng này (settings.yaml)."
+            continue
         missing = [dl.target.id for dl in draft.lines if dl.target.id not in variants]
         if missing:
             out.result, out.message = "error", f"Không có dữ liệu sản phẩm {missing} trong danh mục."
@@ -266,13 +274,14 @@ def run_create(
         body = build_pos_order(
             [OrderLine(variants[dl.target.id], dl.quantity, dl.price) for dl in draft.lines],
             draft.total,
-            note_for(row.statement_key, row.source_order_code, line.amount),
-            settings.stores.target,
+            note_for(row.statement_key, row.source_order_code, line.amount, kind),
+            store,
             settings.tool2.send_variant,
+            (method.id, method.name),
         )
         if dry_run:
             out.result = "dry_run"
-            out.message = f"{len(draft.lines)} món, tổng {format_vnd(draft.total)} đ"
+            out.message = f"{len(draft.lines)} món, tổng {format_vnd(draft.total)} đ, {method.name}"
             _take_stock(used, draft)
             continue
 
@@ -369,13 +378,14 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
     started = datetime.now(UTC)
 
     with Session() as session:
-        def sheet_for(day: date) -> LiveStatement:
+        def sheet_for(day: date, kind: str) -> LiveStatement:
             sheet_id = repo.get_sheet_id(session, day)
             if not sheet_id:
                 raise SheetError(f"chưa có link sheet của ngày {day:%d-%m-%Y}")
             return open_live_statement(
-                sheet_id, st.tab_gid, day, st.columns, env.google_service_account_file
-            )
+                sheet_id, st.tab_gid, day, st.columns, env.google_service_account_file,
+                st.cash_tab_title if kind == "cash" else None,
+            )  # fmt: skip
 
         with SapoBrowser(settings, env.chrome_profile_dir) as browser:
             store = browser.store("target")

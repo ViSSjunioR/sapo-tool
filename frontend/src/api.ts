@@ -32,6 +32,7 @@ export const api = {
   get: <T,>(url: string) => request<T>('GET', url),
   post: <T,>(url: string, body?: unknown) => request<T>('POST', url, body ?? {}),
   patch: <T,>(url: string, body: unknown) => request<T>('PATCH', url, body),
+  put: <T,>(url: string, body: unknown) => request<T>('PUT', url, body),
   del: <T,>(url: string) => request<T>('DELETE', url),
 }
 
@@ -59,6 +60,10 @@ export type DayRow = {
   vanlieu_order_code: string | null
   error: string | null
   missing_from_sheet: boolean
+  kind: 'transfer' | 'cash'
+  payment_method_id: number | null
+  payment_method_name: string | null
+  manual: boolean
 }
 
 export type Day = {
@@ -119,7 +124,15 @@ export type Candidate = {
 export type Detail = {
   id: number
   key: string
-  statement: { time_utc: string; amount: number; description: string; sheet_status: string; day: string }
+  statement: {
+    time_utc: string; amount: number; description: string; sheet_status: string; day: string
+    kind: 'transfer' | 'cash'
+  }
+  payment_method_id: number | null
+  payment_method_name: string | null
+  payment_edited: boolean
+  manual: boolean
+  manual_items: ManualItem[] | null
   status: QueueStatus
   reasons: Reason[]
   note: string | null
@@ -196,3 +209,10 @@ export type CatalogStatus = {
 }
 
 export type Me = { username: string; role: string }
+
+export type ManualItem = { target_id: number; quantity: string; price: number | null }
+
+export type PaymentMethods = {
+  methods: { id: number; name: string }[]
+  defaults: { transfer: number | null; cash: number | null }
+}

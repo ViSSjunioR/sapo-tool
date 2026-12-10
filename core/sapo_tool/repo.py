@@ -56,6 +56,7 @@ def upsert_statement_lines(
                     amount=line.amount,
                     description=line.description,
                     status_in_sheet=line.sheet_status,
+                    kind=line.kind,
                     first_seen_at=seen_at,
                     last_seen_at=seen_at,
                 )
@@ -84,6 +85,7 @@ def statement_lines_for_day(session: Session, day: date) -> list[StatementLine]:
             amount=r.amount,
             description=r.description,
             sheet_status=r.status_in_sheet or "",
+            kind=r.kind or "transfer",
         )
         for r in rows
     ]
@@ -174,7 +176,10 @@ def get_statement_line(session: Session, key: str) -> StatementLine | None:
     r = session.get(StatementLineRow, key)
     if r is None:
         return None
-    return StatementLine(r.key, r.row, r.time_utc, r.amount, r.description, r.status_in_sheet or "")
+    return StatementLine(
+        r.key, r.row, r.time_utc, r.amount, r.description, r.status_in_sheet or "",
+        r.kind or "transfer",
+    )  # fmt: skip
 
 
 # --- fetch cursor (decisions #15) ------------------------------------------

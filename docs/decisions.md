@@ -116,3 +116,17 @@ lưu (không gọi Sapo, dùng danh mục vanlieu165 đã lưu dù cũ); `orders
 (và danh mục nếu cũ) rồi ghép với sao kê đã lưu (bỏ dòng đã xóa khỏi sheet ở lần đọc trước,
 không đổi giờ đọc sheet); `all` làm cả hai. Giao diện có 3 nút tương ứng; "Tải đơn Sapo" chỉ
 bấm được khi ngày đó đã đọc sheet.
+
+## 28. Bán tiền mặt ở chợ: tab "Tiền mặt", tự nhập món, phương thức thanh toán
+Đơn bán tiền mặt ở chợ không có trong sao kê, nên ghi vào tab **"Tiền mặt"** trong cùng
+file sao kê của ngày, cột giống tab sao kê (B giờ, C ghi chú, E số tiền, F trạng thái).
+Giờ ghi tay không chính xác: nhận "dd-mm-yyyy hh:mm:ss", chỉ "9:30" / "14h", hoặc để
+trống. Vì vậy dòng tiền mặt **không ghép tự động**: luôn "Cần xem", tool gợi ý đơn
+bachoavanlieu trong ngày có phần không phải chuyển khoản (`total - transfer_amount`) bằng
+số tiền; sale chọn đơn, hoặc **tự nhập món** (chọn sản phẩm vanlieu165, số lượng, giá) khi
+đơn chưa có trên bachoavanlieu. Tự nhập món dùng được cho mọi dòng; bỏ tự nhập thì quay về
+đơn gốc trước đó. Khóa dòng tiền mặt có tiền tố riêng, không trùng dòng chuyển khoản.
+**Phương thức thanh toán** chọn theo từng đơn (cột "Thanh toán" ở danh sách và ở màn chi
+tiết), mặc định Chuyển khoản cho tab sao kê, Tiền mặt (3661212) cho tab Tiền mặt; danh sách
+cho chọn nằm trong `stores.target.payment_methods`. Lựa chọn giữ qua các lần cập nhật và
+khi sửa món. Tool 2 ghi cột F vào đúng tab của dòng. Không ghi mã đơn vào cột G.

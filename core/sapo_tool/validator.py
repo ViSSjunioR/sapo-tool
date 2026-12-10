@@ -17,6 +17,7 @@ from .models import (
     LinkResult,
     QueueStatus,
     Reason,
+    SourceLine,
     SourceOrder,
     StatementLine,
     TargetVariant,
@@ -59,7 +60,7 @@ def evaluate(
     if order.id != link.source_order_id:
         raise ValueError("order does not match link.source_order_id")
 
-    built: list[tuple] = []  # (source line, target or None, issues list)
+    built: list[tuple] = []  # (position, source line, target or None, issues, price or None)
     for pos, src in enumerate(order.lines):
         issues: list[Reason] = []
         target_id = line_targets.get(pos, lookup(src.variant_id))
@@ -70,25 +71,64 @@ def evaluate(
             target is not None and target.id in excluded_target_ids
         ):
             issues.append(Reason.EXCLUDED)
-        built.append((pos, src, target, issues))
+        price = line_prices.get(pos) if target is not None else None
+        built.append((pos, src, target, issues, price))
 
+    extra = set()
+    if order.return_status not in ("", "unreturned"):
+        extra.add(Reason.SOURCE_RETURNED)  # decisions #20
+    return _judge(line, built, order.id, link.candidate_ids, extra)
+
+
+def evaluate_manual(
+    line: StatementLine,
+    items: list[Mapping],
+    catalog: Mapping[int, TargetVariant],
+    excluded_target_ids: Collection[int] = (),
+    candidate_ids: tuple[int, ...] = (),
+) -> Draft:
+    """Items typed in by the sale, no source order (decisions #28).
+    items: [{"target_id": int, "quantity": str|number, "price": int|None}]."""
+    built = []
+    for pos, it in enumerate(items):
+        target = catalog.get(int(it["target_id"]))
+        qty = Decimal(str(it["quantity"]))
+        price = it.get("price")
+        issues = [] if target is not None else [Reason.UNMAPPED]
+        if target is not None and target.id in excluded_target_ids:
+            issues.append(Reason.EXCLUDED)
+        unit_price = price if price is not None else (target.price if target else 0)
+        src = SourceLine(
+            variant_id=0,
+            product_name=target.name if target else f"Sản phẩm #{it['target_id']} (ngừng bán?)",
+            variant_name="",
+            unit=target.unit if target else None,
+            quantity=qty,
+            price=unit_price,
+            line_amount=line_amount(qty, unit_price),
+        )
+        built.append((pos, src, target, issues, price))
+    return _judge(line, built, None, candidate_ids, set())
+
+
+def _judge(line, built, source_order_id, candidate_ids, extra: set) -> Draft:
     # Stock is checked per packsize root, in root units: several items (or a bottle and
     # a case of the same product) may draw from the same stock.
     needed: dict[int, Decimal] = defaultdict(Decimal)
     available: dict[int, Decimal] = {}
-    for _, src, target, _ in built:
+    for _, src, target, _, _ in built:
         if target is not None:
             needed[target.stock_key] += src.quantity * target.stock_factor
             available[target.stock_key] = target.stock_available
     short = {key for key, qty in needed.items() if qty > available[key]}
 
     draft_lines = []
-    for pos, src, target, issues in built:
+    for _, src, target, issues, override in built:
         if target is not None and target.stock_key in short:
             issues.append(Reason.OUT_OF_STOCK)
         price = target.price if target is not None else 0
-        if target is not None and pos in line_prices:
-            price = line_prices[pos]
+        if target is not None and override is not None:
+            price = override
         draft_lines.append(
             DraftLine(
                 source=src,
@@ -101,22 +141,48 @@ def evaluate(
         )
 
     total = sum(dl.line_amount for dl in draft_lines)
-    reasons = {issue for dl in draft_lines for issue in dl.issues}
+    reasons = {issue for dl in draft_lines for issue in dl.issues} | extra
     # A mismatch is only meaningful once every item has a price.
     if Reason.UNMAPPED not in reasons and total != line.amount:
         reasons.add(Reason.AMOUNT_MISMATCH)
     if not draft_lines:
         reasons.add(Reason.AMOUNT_MISMATCH)
-    if order.return_status not in ("", "unreturned"):
-        reasons.add(Reason.SOURCE_RETURNED)  # decisions #20
 
     return Draft(
         statement_key=line.key,
         statement_amount=line.amount,
-        source_order_id=order.id,
-        candidate_ids=link.candidate_ids,
+        source_order_id=source_order_id,
+        candidate_ids=candidate_ids,
         lines=tuple(draft_lines),
         total=total,
         status=QueueStatus.NEEDS_REVIEW if reasons else QueueStatus.READY,
         reasons=tuple(sorted(reasons, key=_REASON_ORDER.index)),
     )
+
+
+def _int_keys(d) -> dict[int, int]:
+    return {int(k): int(v) for k, v in (d or {}).items()}
+
+
+def evaluate_entry(
+    line: StatementLine,
+    link: LinkResult,
+    order: SourceOrder | None,
+    overrides: Mapping | None,
+    lookup: MappingLookup,
+    catalog: Mapping[int, TargetVariant],
+    excluded_source_ids: Collection[int] = (),
+    excluded_target_ids: Collection[int] = (),
+) -> Draft:
+    """Judge one queue entry with the sale's edits (decisions #22, #25, #28): typed-in
+    items win; item edits apply only while the chosen source order is the same."""
+    ov = overrides or {}
+    if ov.get("manual") is not None:
+        return evaluate_manual(line, ov["manual"], catalog, excluded_target_ids, link.candidate_ids)
+    same = order is not None and ov.get("source_order_id") == order.id
+    return evaluate(
+        line, link, order, lookup, catalog, excluded_source_ids, excluded_target_ids,
+        _int_keys(ov.get("targets")) if same else None,
+        _int_keys(ov.get("prices")) if same else None,
+    )  # fmt: skip
+

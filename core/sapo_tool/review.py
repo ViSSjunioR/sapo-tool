@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,7 +24,7 @@ from .models import (
     Reason,
     TargetVariant,
 )
-from .validator import evaluate
+from .validator import evaluate_entry
 
 Targets = Mapping[int, TargetVariant]
 EDITABLE = {QueueStatus.READY.value, QueueStatus.NEEDS_REVIEW.value}
@@ -56,31 +57,97 @@ def draft_for(session: Session, row: QueueOrderRow, targets: Targets):
     if line is None:
         raise ReviewError("Không tìm thấy dòng sao kê (có thể đã bị xóa khi dọn dữ liệu cũ).")
     ov = row.overrides or {}
-    order_id = ov.get("source_order_id") or row.source_order_id
-    order = repo.get_source_order(session, order_id) if order_id else None
     cands = tuple(row.candidate_ids or ())
+    if ov.get("manual") is not None:
+        order = None
+    else:
+        # Cash lines are never linked automatically: only the sale's pick counts (#28).
+        order_id = ov.get("source_order_id") or (None if line.kind == "cash" else row.source_order_id)
+        order = repo.get_source_order(session, order_id) if order_id else None
     if order is not None:
         if order.id not in cands:
             cands = (order.id, *cands)
         lk = LinkResult(line.key, order.id, cands, None)
+    elif line.kind == "cash":
+        lk = LinkResult(line.key, None, cands, Reason.CASH_PICK)
     else:
         old = Reason(row.reasons[0]) if row.reasons else Reason.NO_SOURCE
         reason = old if old in (Reason.NO_SOURCE, Reason.MULTIPLE_SOURCES) else Reason.NO_SOURCE
         lk = LinkResult(line.key, None, cands, reason)
-    same = order is not None and ov.get("source_order_id") == order.id
     ex_src, ex_tgt = repo.excluded_ids(session)
-    draft = evaluate(
-        line, lk, order, repo.mapping_lookup(session), targets, ex_src, ex_tgt,
-        repo.int_keys(ov.get("targets")) if same else None,
-        repo.int_keys(ov.get("prices")) if same else None,
-    )  # fmt: skip
+    draft = evaluate_entry(
+        line, lk, order, ov, repo.mapping_lookup(session), targets, ex_src, ex_tgt
+    )
     return draft, order
 
 
 def _set_overrides(row: QueueOrderRow, ov: dict, by: str) -> None:
+    """Replace the item edits; the chosen payment method is kept."""
+    old = row.overrides or {}
+    ov = dict(ov)
+    if "payment_method_id" in old and "payment_method_id" not in ov:
+        ov["payment_method_id"] = old["payment_method_id"]
     row.overrides = ov or None  # new object: JSON columns only track reassignment
     row.edited_by = by
     row.edited_at = _now()
+
+
+def payment_method_id(row: QueueOrderRow, kind: str, store) -> int | None:
+    """The method the order will be paid with: the sale's pick, else the default of
+    the line's tab (decisions #28). `store`: settings.stores.target."""
+    picked = (row.overrides or {}).get("payment_method_id")
+    return int(picked) if picked is not None else store.default_method_id(kind)
+
+
+def set_payment(session: Session, row: QueueOrderRow, method_id: int | None, by: str, store):
+    """None = back to the default of the line's tab."""
+    _require_editable(row)
+    if method_id is not None and store.method(method_id) is None:
+        raise ReviewError("Phương thức thanh toán không có trong danh sách cho phép.")
+    ov = dict(row.overrides or {})
+    if method_id is None:
+        ov.pop("payment_method_id", None)
+    else:
+        ov["payment_method_id"] = int(method_id)
+    row.overrides = ov or None
+    row.edited_by, row.edited_at = by, _now()
+    session.flush()
+
+
+def set_manual(session: Session, row: QueueOrderRow, items: list[dict] | None, by: str,
+               targets: Targets) -> Draft:  # fmt: skip
+    """Type the items in (no source order, decisions #28). None = stop typing items in,
+    back to the source order."""
+    _require_editable(row)
+    ov = row.overrides or {}
+    if items is None:
+        # Back to the source order the entry had before items were typed in.
+        before = ov.get("before_manual") or {}
+        pin = before.get("pinned")
+        _set_overrides(row, {"source_order_id": pin} if pin else {}, by)
+        if before.get("auto") is not None:
+            row.source_order_id = before["auto"]
+        return reevaluate(session, row, targets)
+    before = ov.get("before_manual") or {
+        "pinned": ov.get("source_order_id"), "auto": row.source_order_id,
+    }  # fmt: skip
+    clean = []
+    for it in items:
+        tid = it.get("target_id")
+        if not isinstance(tid, int) or tid not in targets:
+            raise ReviewError("Sản phẩm vanlieu165 không có trong danh mục (hoặc ngừng bán).")
+        try:
+            qty = Decimal(str(it.get("quantity")))
+        except (InvalidOperation, ValueError):
+            raise ReviewError("Số lượng không hợp lệ.") from None
+        if not qty.is_finite() or qty <= 0:
+            raise ReviewError("Số lượng phải lớn hơn 0.")
+        price = it.get("price")
+        if price is not None and (not isinstance(price, int) or isinstance(price, bool) or price <= 0):
+            raise ReviewError("Giá phải là số nguyên dương (đồng).")
+        clean.append({"target_id": tid, "quantity": str(qty.normalize()), "price": price})
+    _set_overrides(row, {"manual": clean, "before_manual": before}, by)
+    return reevaluate(session, row, targets)
 
 
 def set_source(session: Session, row: QueueOrderRow, order_id: int, by: str, targets: Targets):
@@ -105,6 +172,8 @@ def set_line(
     """target_id / price: a value sets it for this order, None goes back to the default
     (mapping table / vanlieu165 retail price), UNSET leaves it as is."""
     _require_editable(row)
+    if (row.overrides or {}).get("manual") is not None:
+        raise ReviewError("Đơn đang tự nhập món: sửa trong danh sách món tự nhập.")
     if row.source_order_id is None:
         raise ReviewError("Chọn đơn gốc trước khi sửa món.")
     order = repo.get_source_order(session, row.source_order_id)
@@ -113,6 +182,7 @@ def set_line(
     ov = dict(row.overrides or {})
     if ov.get("source_order_id") != row.source_order_id:
         ov = {"source_order_id": row.source_order_id}
+    ov.pop("payment_method_id", None)  # kept by _set_overrides
     tmap = dict(ov.get("targets") or {})
     pmap = dict(ov.get("prices") or {})
     key = str(position)

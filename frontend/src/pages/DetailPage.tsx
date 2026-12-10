@@ -1,12 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Input, InputNumber, Modal, Spin, Table, Tag } from 'antd'
+import { Alert, App, Button, Input, InputNumber, Modal, Select, Spin, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, type Candidate, type Detail, type DetailLine, type Product } from '../api'
+import { api, type Candidate, type Detail, type DetailLine, type ManualItem, type PaymentMethods, type Product } from '../api'
 import { STATUS, qty, vnDateTime, vnTime, vnd } from '../format'
 
 const USABLE = new Set(['rule', 'auto', 'confirmed'])
+
+export function usePaymentMethods() {
+  return useQuery({
+    queryKey: ['payment-methods'],
+    queryFn: () => api.get<PaymentMethods>('/api/payment-methods'),
+    staleTime: Infinity,
+  })
+}
+
+/** Search any vanlieu165 product by name (typed-in items, decisions #28). */
+function AddProductModal(props: { open: boolean; onClose: () => void; onPick: (p: Product) => void }) {
+  const [query, setQuery] = useState('')
+  useEffect(() => setQuery(''), [props.open])
+  return (
+    <Modal open={props.open} title="Thêm sản phẩm vanlieu165" onCancel={props.onClose} footer={null} width={720} destroyOnHidden>
+      <Input.Search autoFocus allowClear placeholder="Gõ tên sản phẩm để tìm" value={query}
+        onChange={(e) => setQuery(e.target.value)} style={{ marginBottom: 8 }} />
+      <div style={{ border: '1px solid #E3E6EB', borderRadius: 8 }}>
+        {query.trim() ? (
+          <ProductList name="" unit={null} price={0} query={query} selected={null} onPick={props.onPick} />
+        ) : (
+          <div className="muted" style={{ padding: 16 }}>Gõ tên sản phẩm để tìm.</div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function QtyCell(props: { value: string; disabled: boolean; onSave: (q: string) => void }) {
+  const [v, setV] = useState<number | null>(Number(props.value))
+  useEffect(() => setV(Number(props.value)), [props.value])
+  const commit = () => {
+    if (v && v > 0 && v !== Number(props.value)) props.onSave(String(v))
+    else setV(Number(props.value))
+  }
+  return (
+    <InputNumber<number> value={v} min={0.001} step={1} disabled={props.disabled} style={{ width: 80 }}
+      onChange={(x) => setV(x)} onBlur={commit} onPressEnter={commit} aria-label="Số lượng" />
+  )
+}
 
 function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value)
@@ -165,6 +205,8 @@ export default function DetailPage() {
   const run = (fn: () => Promise<Detail>) => act.mutate(fn)
 
   const [picking, setPicking] = useState<DetailLine | null>(null)
+  const [adding, setAdding] = useState(false)
+  const pm = usePaymentMethods()
   const [skipOpen, setSkipOpen] = useState(false)
   const [skipNote, setSkipNote] = useState('')
 
@@ -234,6 +276,49 @@ export default function DetailPage() {
     { title: 'Thành tiền', dataIndex: 'line_amount', width: 120, align: 'right', render: (v) => <span className="num">{vnd(v)}</span> },
   ]
 
+  const items: ManualItem[] = x.manual_items ?? []
+  const saveItems = (next: ManualItem[]) => run(() => api.put(`/api/queue/${x.id}/manual`, { items: next }))
+  const editItem = (pos: number, patch: Partial<ManualItem>) =>
+    saveItems(items.map((it, i) => (i === pos ? { ...it, ...patch } : it)))
+  const isCash = x.statement.kind === 'cash'
+
+  const manualColumns: ColumnsType<DetailLine> = [
+    {
+      title: 'Sản phẩm vanlieu165 (tự nhập)', key: 'tgt',
+      render: (_, l) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {l.target_name ? <span>{l.target_name}</span> : <span className="bad">{l.source_name}</span>}
+          <span className="small">
+            <span className="muted">{l.target_unit ?? l.unit ?? '—'}</span>
+            {l.issues.map((i) => <span key={i.code} className="bad"> · {i.label}</span>)}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: 'SL', key: 'qty', width: 100, align: 'right',
+      render: (_, l) => <QtyCell value={l.quantity} disabled={!editable}
+        onSave={(q) => editItem(l.position, { quantity: q })} />,
+    },
+    {
+      title: 'Tồn', dataIndex: 'stock', width: 70, align: 'right',
+      render: (v, l) => <span className={`num ${l.issues.some((i) => i.code === 'out_of_stock') ? 'bad' : ''}`}>
+        {v === null ? '—' : Number(v).toLocaleString('vi-VN')}</span>,
+    },
+    {
+      title: 'Giá trên đơn', key: 'price', width: 170, align: 'right',
+      render: (_, l) => (
+        <PriceCell line={{ ...l, price_edited: items[l.position]?.price != null, source_price: l.retail_price ?? l.price }}
+          disabled={!editable} onSave={(price) => editItem(l.position, { price })} />
+      ),
+    },
+    { title: 'Thành tiền', dataIndex: 'line_amount', width: 120, align: 'right', render: (v) => <span className="num">{vnd(v)}</span> },
+    {
+      title: '', key: 'del', width: 60,
+      render: (_, l) => editable && <a className="bad" onClick={() => saveItems(items.filter((_, i) => i !== l.position))}>Xóa</a>,
+    },
+  ]
+
   const pickSource = (c: Candidate) => {
     if (!editable || c.id === x.source_order_id || c.used_by?.locked) return
     run(() => api.post(`/api/queue/${x.id}/source`, { source_order_id: c.id }))
@@ -244,7 +329,7 @@ export default function DetailPage() {
       <div className="row" style={{ gap: 16 }}>
         <Link to={back}>← Danh sách</Link>
         <h1 style={{ margin: 0, fontSize: 20 }}>
-          Dòng sao kê {vnTime(x.statement.time_utc)} · {vnd(x.statement.amount)}
+          {isCash ? 'Bán tiền mặt' : 'Dòng sao kê'} {vnTime(x.statement.time_utc)} · {vnd(x.statement.amount)}
         </h1>
         <Tag color={STATUS[x.status]?.color}>{STATUS[x.status]?.label}</Tag>
       </div>
@@ -252,9 +337,27 @@ export default function DetailPage() {
       <div className="detail-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
           <section className="panel panel-pad kv">
-            <div><span className="k">Giờ tiền về</span><strong>{vnDateTime(x.statement.time_utc)}</strong></div>
+            <div><span className="k">Nguồn</span><strong>{isCash ? <Tag color="gold">Tab Tiền mặt</Tag> : 'Sao kê chuyển khoản'}</strong></div>
+            <div><span className="k">{isCash ? 'Giờ bán (ghi tay)' : 'Giờ tiền về'}</span><strong>{vnDateTime(x.statement.time_utc)}</strong></div>
             <div><span className="k">Số tiền</span><strong className="num">{vnd(x.statement.amount)}</strong></div>
             <div><span className="k">Cột F trên sheet</span><strong>{x.statement.sheet_status || '—'}</strong></div>
+            <div>
+              <span className="k">Thanh toán trên đơn vanlieu165</span>
+              {x.can_edit ? (
+                <span className="row" style={{ gap: 6 }}>
+                  <Select size="small" style={{ minWidth: 150 }} value={x.payment_method_id ?? undefined}
+                    disabled={act.isPending} aria-label="Phương thức thanh toán"
+                    options={(pm.data?.methods ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                    onChange={(v) => run(() => api.patch(`/api/queue/${x.id}/payment`, { payment_method_id: v }))} />
+                  {x.payment_edited && (
+                    <a className="small" onClick={() => run(() => api.patch(`/api/queue/${x.id}/payment`, { payment_method_id: null }))}>
+                      về mặc định</a>
+                  )}
+                </span>
+              ) : (
+                <strong>{x.payment_method_name ?? '—'}</strong>
+              )}
+            </div>
             <div style={{ gridColumn: '1 / -1' }}><span className="k">Nội dung</span><strong>{x.statement.description}</strong></div>
           </section>
 
@@ -270,10 +373,41 @@ export default function DetailPage() {
 
           <section className="panel">
             <div className="panel-head" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>Món: đơn gốc → vanlieu165</h2>
-              <span className="muted">Sửa sản phẩm ghép hoặc giá chỉ cho đơn này; tổng tính lại ngay</span>
+              <h2>{x.manual ? 'Món tự nhập (không dùng đơn gốc)' : 'Món: đơn gốc → vanlieu165'}</h2>
+              {x.manual ? (
+                editable && (
+                  <span className="row" style={{ gap: 8 }}>
+                    <Button onClick={() => setAdding(true)}>+ Thêm sản phẩm</Button>
+                    <Button type="link" onClick={() => run(() => api.put(`/api/queue/${x.id}/manual`, { items: null }))}>
+                      Bỏ tự nhập, dùng đơn gốc</Button>
+                  </span>
+                )
+              ) : (
+                <span className="row" style={{ gap: 8 }}>
+                  <span className="muted">Sửa sản phẩm ghép hoặc giá chỉ cho đơn này; tổng tính lại ngay</span>
+                  {editable && (
+                    <Button type="link" onClick={() => saveItems([])}>Tự nhập món</Button>
+                  )}
+                </span>
+              )}
             </div>
-            {x.source_order_id ? (
+            {x.manual ? (
+              x.lines.length ? (
+                <Table<DetailLine>
+                  rowKey="position" size="middle" columns={manualColumns} dataSource={x.lines}
+                  pagination={false} loading={act.isPending} scroll={{ x: 760 }}
+                  summary={() => (
+                    <Table.Summary.Row>
+                      <Table.Summary.Cell index={0} colSpan={4}><strong>Tổng đơn vanlieu165</strong></Table.Summary.Cell>
+                      <Table.Summary.Cell index={1} align="right"><strong className="num">{vnd(x.total)}</strong></Table.Summary.Cell>
+                      <Table.Summary.Cell index={2} />
+                    </Table.Summary.Row>
+                  )}
+                />
+              ) : (
+                <div className="muted" style={{ padding: 16 }}>Chưa có món. Bấm "+ Thêm sản phẩm" để chọn sản phẩm vanlieu165.</div>
+              )
+            ) : x.source_order_id ? (
               <Table<DetailLine>
                 rowKey="position"
                 size="middle"
@@ -290,15 +424,21 @@ export default function DetailPage() {
                 )}
               />
             ) : (
-              <div className="muted" style={{ padding: 16 }}>Chưa có đơn gốc. Chọn đơn gốc ở cột bên phải.</div>
+              <div className="muted" style={{ padding: 16 }}>
+                Chưa có đơn gốc. Chọn đơn gốc ở cột bên phải{editable && <>, hoặc <a onClick={() => saveItems([])}>tự nhập món</a></>}.
+              </div>
             )}
           </section>
         </div>
 
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="panel panel-pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2>Đơn gốc khớp số tiền</h2>
-            {x.candidates.length === 0 && <span className="muted">Không có đơn gốc nào cùng số tiền chuyển khoản trong ngày.</span>}
+            <h2>{isCash ? 'Đơn gốc có tiền mặt khớp số tiền' : 'Đơn gốc khớp số tiền'}</h2>
+            {isCash && <span className="small muted">Giờ bán tiền mặt ghi tay nên tool không tự chọn: bấm chọn đơn đúng, hoặc tự nhập món nếu đơn chưa có trên bachoavanlieu.</span>}
+            {x.candidates.length === 0 && (
+              <span className="muted">{isCash ? 'Không có đơn bachoavanlieu nào trong ngày có phần tiền mặt bằng số tiền này.'
+                : 'Không có đơn gốc nào cùng số tiền chuyển khoản trong ngày.'}</span>
+            )}
             {x.candidates.map((c) => {
               const on = c.id === x.source_order_id
               const off = !!c.used_by?.locked
@@ -310,8 +450,8 @@ export default function DetailPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                     <strong>{c.code}</strong>
                     <span className="small muted">
-                      {vnTime(c.created_on_utc)} · CK {vnd(c.transfer_amount)} · {c.lines} món
-                      {!c.linker_candidate && ' · ngoài khung giờ'}
+                      {vnTime(c.created_on_utc)} · {isCash ? `TM ${vnd(c.total - c.transfer_amount)}` : `CK ${vnd(c.transfer_amount)}`} · {c.lines} món
+                      {!c.linker_candidate && !isCash && ' · ngoài khung giờ'}
                     </span>
                     <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {c.preview.join(', ')}
@@ -326,7 +466,7 @@ export default function DetailPage() {
                 </div>
               )
             })}
-            <span className="small muted">Tool chọn đơn có giờ gần nhất. Đổi đơn khác sẽ tải lại danh sách món và bỏ các sửa đổi cũ.</span>
+            {!isCash && <span className="small muted">Tool chọn đơn có giờ gần nhất. Đổi đơn khác sẽ tải lại danh sách món và bỏ các sửa đổi cũ.</span>}
           </section>
 
           <section className="panel panel-pad">
@@ -362,6 +502,14 @@ export default function DetailPage() {
         </aside>
       </div>
 
+      <AddProductModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        onPick={(p) => {
+          setAdding(false)
+          saveItems([...items, { target_id: p.id, quantity: '1', price: null }])
+        }}
+      />
       <PickProductModal
         line={picking}
         onClose={() => setPicking(null)}

@@ -48,6 +48,8 @@ Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (de
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-11: bán tiền mặt (#28): tab "Tiền mặt", tự nhập món, chọn phương thức thanh toán
+  từng đơn; tìm sản phẩm ưu tiên khớp đầu từ. 129 test. Chưa thử với tab Tiền mặt thật.
 - 2026-12-10: tách nút "Cập nhật sao kê" / "Tải đơn Sapo" / "Tải cả hai" (#27); stop.bat,
   restart.bat. 123 test.
 - 2026-12-10: tool 2 (tạo đơn, ghi cột F, chống trùng) + nút Tạo đơn/Chạy thử + lọc cột F.

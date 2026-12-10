@@ -29,8 +29,9 @@ class NameIndex:
         return len(self.products)
 
     def search(self, query: str, limit: int = 30) -> list[Product]:
-        """Every query word contained in the name first (shortest names first), then
-        fuzzy matches; a number query matches the variant id."""
+        """Names where every query word starts a word come first, then names that only
+        contain the words (accents are dropped, so "hao" is inside "thao"), shortest
+        names first; then fuzzy matches. A number query matches the variant id."""
         q = normalize(query)
         if not q:
             return []
@@ -38,7 +39,12 @@ class NameIndex:
             return [self.by_id[int(q)]]
         words = q.split()
         exact = [i for i, n in enumerate(self._norm) if all(w in n for w in words)]
-        exact.sort(key=lambda i: len(self._norm[i]))
+
+        def starts(i: int) -> bool:
+            name_words = self._norm[i].split()
+            return all(any(nw.startswith(w) for nw in name_words) for w in words)
+
+        exact.sort(key=lambda i: (not starts(i), len(self._norm[i])))
         out = exact[:limit]
         if len(out) < limit:
             seen = set(out)

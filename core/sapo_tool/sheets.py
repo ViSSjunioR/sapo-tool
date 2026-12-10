@@ -16,7 +16,7 @@ from pathlib import Path
 from .config import StatementColumns
 from .models import StatementLine, make_statement_lines
 from .money import format_vnd, parse_vnd
-from .timeutil import format_vn, parse_statement_time, vn_date_of
+from .timeutil import format_vn, parse_cash_time, parse_statement_time, vn_date_of
 
 
 class SheetError(Exception):
@@ -58,11 +58,17 @@ def _cell(row: list[str], idx: int) -> str:
     return row[idx].strip() if idx < len(row) and row[idx] is not None else ""
 
 
+def _parse_time(text: str, day: date, kind: str):
+    return parse_cash_time(text, day) if kind == "cash" else parse_statement_time(text)
+
+
 def parse_statement_rows(
-    values: list[list[str]], day: date, columns: StatementColumns
+    values: list[list[str]], day: date, columns: StatementColumns, kind: str = "transfer"
 ) -> tuple[list[StatementLine], list[RowProblem]]:
     """Keep incoming-money rows of `day`. Header and empty rows are skipped silently;
-    rows that have a credit amount but cannot be read are reported as problems."""
+    rows that have a credit amount but cannot be read are reported as problems.
+    kind "cash": the cash tab, where the time may be rough or missing (decisions #28)."""
+    where = "Tab Tiền mặt, " if kind == "cash" else ""
     i_time = col_index(columns.time)
     i_desc = col_index(columns.description)
     i_credit = col_index(columns.credit)
@@ -80,22 +86,26 @@ def parse_statement_rows(
         except (ValueError, TypeError):
             if n == 1 or not time_text:
                 continue  # header
-            problems.append(RowProblem(n, f"Số tiền không đọc được: {credit_text!r}"))
+            problems.append(RowProblem(n, f"{where}số tiền không đọc được: {credit_text!r}"))
             continue
         if amount <= 0:
             continue
         try:
-            t = parse_statement_time(time_text)
+            t = _parse_time(time_text, day, kind)
         except ValueError:
-            problems.append(RowProblem(n, f"Giờ không đọc được: {time_text!r}"))
+            problems.append(RowProblem(n, f"{where}giờ không đọc được: {time_text!r}"))
             continue
         if vn_date_of(t) != day:
             continue
         picked.append((n, t, amount, _cell(row, i_desc), _cell(row, i_status)))
-    return make_statement_lines(picked), problems
+    return make_statement_lines(picked, kind), problems
 
 
-def open_worksheet(sheet_id: str, tab_gid: int, service_account_file: Path | None):
+def open_worksheet(
+    sheet_id: str, tab_gid: int, service_account_file: Path | None, title: str | None = None
+):
+    """The tab with `tab_gid`, or the tab named `title` when given (None if that
+    tab does not exist)."""
     import gspread
 
     if service_account_file is None:
@@ -104,7 +114,13 @@ def open_worksheet(sheet_id: str, tab_gid: int, service_account_file: Path | Non
         raise SheetError("Không tìm thấy file service account khai báo trong .env")
     try:
         gc = gspread.service_account(filename=str(service_account_file))
-        return gc.open_by_key(sheet_id).get_worksheet_by_id(tab_gid)
+        book = gc.open_by_key(sheet_id)
+        if title is not None:
+            try:
+                return book.worksheet(title)
+            except gspread.exceptions.WorksheetNotFound:
+                return None
+        return book.get_worksheet_by_id(tab_gid)
     except gspread.exceptions.SpreadsheetNotFound as exc:
         raise SheetError(
             "Không mở được sheet sao kê: sai ID hoặc chưa share cho email service account"
@@ -132,10 +148,11 @@ class LiveStatement:
     column F (decisions #18) and, if enabled, G. Rows may move while people edit the
     sheet, so the row is checked again right before each write."""
 
-    def __init__(self, ws, day: date, columns: StatementColumns):
+    def __init__(self, ws, day: date, columns: StatementColumns, kind: str = "transfer"):
         self.ws = ws
         self.day = day
         self.columns = columns
+        self.kind = kind
         self._by_key: dict[str, StatementLine] | None = None
 
     def _values(self, fn, *args):
@@ -147,7 +164,9 @@ class LiveStatement:
             raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
 
     def reload(self) -> None:
-        lines, _ = parse_statement_rows(self._values(self.ws.get_all_values), self.day, self.columns)
+        lines, _ = parse_statement_rows(
+            self._values(self.ws.get_all_values), self.day, self.columns, self.kind
+        )
         self._by_key = {x.key: x for x in lines}
 
     def find(self, key: str) -> StatementLine | None:
@@ -159,7 +178,7 @@ class LiveStatement:
         row = self._values(self.ws.row_values, line.row)
         try:
             amount = parse_vnd(_cell(row, col_index(self.columns.credit)))
-            t = parse_statement_time(_cell(row, col_index(self.columns.time)))
+            t = _parse_time(_cell(row, col_index(self.columns.time)), self.day, self.kind)
         except (ValueError, TypeError):
             return False
         desc = " ".join(_cell(row, col_index(self.columns.description)).split())
@@ -180,9 +199,14 @@ class LiveStatement:
 
 
 def open_live_statement(
-    sheet_id: str, tab_gid: int, day: date, columns: StatementColumns, service_account_file
+    sheet_id: str, tab_gid: int, day: date, columns: StatementColumns, service_account_file,
+    cash_tab_title: str | None = None,
 ) -> LiveStatement:
-    return LiveStatement(open_worksheet(sheet_id, tab_gid, service_account_file), day, columns)
+    """The statement tab, or the cash tab when `cash_tab_title` is given."""
+    ws = open_worksheet(sheet_id, tab_gid, service_account_file, cash_tab_title)
+    if ws is None:
+        raise SheetError(f"Sheet sao kê không có tab \"{cash_tab_title}\"")
+    return LiveStatement(ws, day, columns, "cash" if cash_tab_title else "transfer")
 
 
 def read_statement(
@@ -191,15 +215,26 @@ def read_statement(
     day: date,
     columns: StatementColumns,
     service_account_file: Path | None,
+    cash_tab_title: str | None = None,
 ) -> tuple[list[StatementLine], list[RowProblem]]:
+    """Statement tab lines, then cash tab lines (if the tab exists, decisions #28)."""
     import gspread
 
+    def values(ws):
+        try:
+            return ws.get_all_values()
+        except gspread.exceptions.APIError as exc:
+            raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
+
     ws = open_worksheet(sheet_id, tab_gid, service_account_file)
-    try:
-        values = ws.get_all_values()
-    except gspread.exceptions.APIError as exc:
-        raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
-    return parse_statement_rows(values, day, columns)
+    lines, problems = parse_statement_rows(values(ws), day, columns)
+    if cash_tab_title:
+        cash_ws = open_worksheet(sheet_id, tab_gid, service_account_file, cash_tab_title)
+        if cash_ws is not None:
+            cash, cash_problems = parse_statement_rows(values(cash_ws), day, columns, "cash")
+            lines += cash
+            problems += cash_problems
+    return lines, problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -219,12 +254,14 @@ def main(argv: list[str] | None = None) -> int:
             args.date,
             st.columns,
             load_env().google_service_account_file,
+            st.cash_tab_title,
         )
     except SheetError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)
         return 2
 
-    print(f"Ngày {args.date:%d-%m-%Y}: {len(lines)} dòng tiền vào, "
+    cash = sum(1 for x in lines if x.kind == "cash")
+    print(f"Ngày {args.date:%d-%m-%Y}: {len(lines)} dòng tiền vào ({cash} dòng tiền mặt), "
           f"tổng {format_vnd(sum(x.amount for x in lines))} đ")
     if lines:
         times = [x.time_utc for x in lines]

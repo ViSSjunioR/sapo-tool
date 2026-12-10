@@ -73,6 +73,7 @@ class StatementLineRow(Base):
     amount: Mapped[int] = mapped_column(Integer)
     description: Mapped[str] = mapped_column(Text)
     status_in_sheet: Mapped[str | None] = mapped_column(String(50))
+    kind: Mapped[str | None] = mapped_column(String(10))  # None/"transfer" | "cash" (#28)
     first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     # Set on every read: lines no longer in the sheet keep an older value.
     last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -120,7 +121,9 @@ class QueueOrderRow(Base):
     approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     error: Mapped[str | None] = mapped_column(Text)
     # Sale's edits for this order only (decisions #22, #25), kept across tool 1 reruns:
-    # {"source_order_id": int, "targets": {"<position>": variant id}, "prices": {...}}
+    # {"source_order_id": int, "targets": {"<position>": variant id}, "prices": {...},
+    #  "manual": [{"target_id", "quantity", "price"}] (items typed in, no source order),
+    #  "payment_method_id": int}
     overrides: Mapped[dict | None] = mapped_column(JSON)
     edited_by: Mapped[str | None] = mapped_column(String(100))
     edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

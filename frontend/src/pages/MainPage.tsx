@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Day, type DayRow, type Job } from '../api'
 import { STATUS, vnDateTime, vnTime, vnToday, vnd } from '../format'
+import { usePaymentMethods } from './DetailPage'
+
+const EDITABLE = new Set(['ready', 'needs_review'])
 
 const TABS: { key: string; label: string; match: (s: string) => boolean }[] = [
   { key: 'all', label: 'Tất cả', match: () => true },
@@ -147,12 +150,39 @@ export default function MainPage() {
       onOk: () => createM.mutateAsync(false).catch(() => undefined),
     })
 
+  const pm = usePaymentMethods()
+  const payM = useMutation({
+    mutationFn: (v: { id: number; method: number }) =>
+      api.patch(`/api/queue/${v.id}/payment`, { payment_method_id: v.method }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['day'] }),
+  })
+
   const columns: ColumnsType<DayRow> = [
     { title: 'Giờ', dataIndex: 'time_utc', width: 90, render: (v) => <span className="num">{vnTime(v)}</span> },
     { title: 'Số tiền', dataIndex: 'amount', width: 120, align: 'right', render: (v) => <span className="num">{vnd(v)}</span> },
-    { title: 'Nội dung chuyển khoản', dataIndex: 'description', ellipsis: { showTitle: true } },
+    {
+      title: 'Nội dung', dataIndex: 'description', ellipsis: { showTitle: true },
+      render: (v, r) => (
+        <>{r.kind === 'cash' && <Tag color="gold" style={{ marginRight: 6 }}>Tiền mặt</Tag>}{v}</>
+      ),
+    },
     { title: 'Cột F', dataIndex: 'sheet_status', width: 100, render: (v) => <span className="muted">{v || '—'}</span> },
-    { title: 'Đơn gốc', dataIndex: 'source_order_code', width: 120, render: (v) => v ?? <span className="muted">—</span> },
+    {
+      title: 'Đơn gốc', dataIndex: 'source_order_code', width: 120,
+      render: (v, r) => v ?? (r.manual ? <span className="muted">tự nhập món</span> : <span className="muted">—</span>),
+    },
+    {
+      title: 'Thanh toán', key: 'pay', width: 150,
+      render: (_, r) =>
+        r.queue_id && EDITABLE.has(r.status) ? (
+          <Select size="small" style={{ width: 136 }} value={r.payment_method_id ?? undefined}
+            aria-label="Phương thức thanh toán" disabled={payM.isPending}
+            options={(pm.data?.methods ?? []).map((m) => ({ value: m.id, label: m.name }))}
+            onChange={(method) => payM.mutate({ id: r.queue_id!, method })} />
+        ) : (
+          <span className="muted">{r.payment_method_name ?? '—'}</span>
+        ),
+    },
     {
       title: 'Tổng đơn 165', dataIndex: 'total', width: 130, align: 'right',
       render: (v, r) => (
@@ -262,6 +292,7 @@ export default function MainPage() {
           <Alert type="success" showIcon closable title={`${job.data!.label}: xong`}
             description={<pre className="summary">{job.data!.message}</pre>} />
         )}
+        {payM.isError && <Alert type="error" showIcon closable title={(payM.error as Error).message} />}
         {createM.isError && <Alert type="error" showIcon closable title={(createM.error as Error).message} />}
         {createJob?.state === 'running' && (
           <Alert type="info" showIcon title={`${createJob.label}…`}

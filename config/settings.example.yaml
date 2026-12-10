@@ -13,6 +13,12 @@ stores:
     assignee_id: 1279770
     payment_method_id: 3661213      # "Chuyển khoản"
     payment_method_name: Chuyển khoản
+    cash_payment_method_id: 3661212 # "Tiền mặt": mặc định cho dòng ở tab Tiền mặt
+    # Phương thức sale được chọn cho từng đơn (GET /admin/payment_methods.json)
+    payment_methods:
+      - {id: 3661213, name: Chuyển khoản}
+      - {id: 3661212, name: Tiền mặt}
+      - {id: 3661216, name: Quẹt thẻ}
 
 sheets:
   exclusions_id: 14OJjUwwlbTMPKS7HxqlepnxNB05KPiNbKcccEdqml10
@@ -21,6 +27,7 @@ sheets:
     # default_id chỉ dùng khi chưa có link nào cho ngày đó.
     default_id: 1G_ZWGHXYRyoNJCYomOBy06c7XU_Ap2hzTVkSKKpmazA
     tab_gid: 0
+    cash_tab_title: Tiền mặt   # tab bán tiền mặt trong cùng file, cột giống tab sao kê (#28)
     columns:
       "no": A            # quoted: bare `no` is YAML false
       time: B            # dd-mm-yyyy hh:mm:ss, giờ VN

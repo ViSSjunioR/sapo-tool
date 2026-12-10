@@ -149,7 +149,7 @@ def setup_day(session, *rows):
 
 
 def run(session, keys, api, sheet, dry=False):
-    return run_create(session, SETTINGS, keys, api, lambda d: sheet, TARGETS, VARIANTS,
+    return run_create(session, SETTINGS, keys, api, lambda d, k: sheet, TARGETS, VARIANTS,
                       "sale01", dry_run=dry, now=lambda: datetime(2026, 12, 10, 14, tzinfo=UTC))  # fmt: skip
 
 

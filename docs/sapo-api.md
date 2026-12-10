@@ -49,6 +49,10 @@ Tính là chuyển khoản: 203194 Chuyển khoản, 3666001 Chuyển khoản Ct
 2914874 QRPay 365, 3347565 / 3347566 Techcombank VietQR.
 Không tính: 203193 Tiền mặt, 203195 COD, 203196 Thanh toán bằng điểm, 1830326 Thẻ, ví sàn.
 
+Phương thức thanh toán vanlieu165 (đọc 11-12-2026): 3661212 Tiền mặt (type cash),
+3661213 Chuyển khoản (transfer), 3661216 Quẹt thẻ (mpos), 3661214 COD, 3661215 Thanh toán
+bằng điểm. Response: `{"payment_methods": [{id, name, type, status, ...}], "metadata"}`.
+
 ## Tạo đơn POS (vanlieu165)
 `POST /admin/orders/pos.json`, body `{"order": {...}}`. Mẫu thật:
 `tests/fixtures/pos_create_request.json`, `tests/fixtures/pos_create_response.json`.

@@ -84,7 +84,11 @@ def get_day(
     ).all()
     out = []
     counts: dict[str, dict] = {}
+    store = st.settings.stores.target
+    names = {m.id: m.name for m in store.methods()}
     for line, q in rows:
+        kind = line.kind or "transfer"
+        pay_id = review.payment_method_id(q, kind, store) if q else store.default_method_id(kind)
         status = q.status if q else "new"
         c = counts.setdefault(status, {"count": 0, "amount": 0})
         c["count"] += 1
@@ -105,6 +109,8 @@ def get_day(
             "vanlieu_order_code": q.vanlieu_order_code if q else None,
             "error": q.error if q else None,
             "missing_from_sheet": missing,
+            "kind": kind, "payment_method_id": pay_id, "payment_method_name": names.get(pay_id),
+            "manual": bool(q and (q.overrides or {}).get("manual") is not None),
         })  # fmt: skip
     sheet_id = fs.sheet_id if fs else None
     return {
@@ -200,13 +206,21 @@ def _row(s: Session, queue_id: int) -> QueueOrderRow:
     return row
 
 
-def _candidates(s: Session, st: AppState, row: QueueOrderRow, amount: int, day: date) -> list:
-    """Linker candidates, plus any order of the same transfer amount that day."""
+def _candidates(
+    s: Session, st: AppState, row: QueueOrderRow, amount: int, day: date, kind: str = "transfer"
+) -> list:
+    """Linker candidates, plus any order that day whose transfer part (cash part for a
+    cash line, decisions #28) equals the amount."""
     m = st.settings.matching
     start, end = vn_day_bounds(day)
+    paid = (
+        SourceOrderRow.total - SourceOrderRow.transfer_amount
+        if kind == "cash"
+        else SourceOrderRow.transfer_amount
+    )
     same_amount = s.scalars(
         select(SourceOrderRow.id).where(
-            SourceOrderRow.transfer_amount == amount,
+            paid == amount,
             SourceOrderRow.status != "cancelled",
             SourceOrderRow.created_on_utc >= start - timedelta(minutes=m.window_before_minutes),
             SourceOrderRow.created_on_utc <= end + timedelta(minutes=m.window_after_minutes),
@@ -279,6 +293,10 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
             "mapping_status": m.status if m else None,
         })  # fmt: skip
     editable = row.status in review.EDITABLE
+    kind = (line.kind if line else None) or "transfer"
+    store = st.settings.stores.target
+    pay_id = review.payment_method_id(row, kind, store)
+    pay = store.method(pay_id) if pay_id is not None else None
     return {
         "id": row.id, "key": row.statement_key,
         "statement": {
@@ -287,12 +305,17 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
             "description": line.description if line else "",
             "sheet_status": (line.status_in_sheet or "") if line else "",
             "day": line.day.isoformat() if line else None,
+            "kind": kind,
         },
+        "payment_method_id": pay_id, "payment_method_name": pay.name if pay else None,
+        "payment_edited": "payment_method_id" in ov,
+        "manual": ov.get("manual") is not None,
+        "manual_items": ov.get("manual"),
         "status": row.status, "reasons": _reasons(row.reasons), "note": row.note,
         "total": row.total, "diff": row.total - (line.amount if line else 0),
         "source_order_id": row.source_order_id, "source_order_code": row.source_order_code,
         "lines": lines,
-        "candidates": _candidates(s, st, row, line.amount, line.day) if line else [],
+        "candidates": _candidates(s, st, row, line.amount, line.day, kind) if line else [],
         "edited": bool(row.overrides), "edited_by": row.edited_by,
         "edited_at": _iso(row.edited_at),
         "approved_by": row.approved_by, "approved_at": _iso(row.approved_at),
@@ -328,6 +351,30 @@ class SkipIn(BaseModel):
     note: str = ""
 
 
+class PaymentIn(BaseModel):
+    payment_method_id: int | None = None  # null = default of the line's tab
+
+
+class ManualItem(BaseModel):
+    target_id: int
+    quantity: str
+    price: int | None = None  # null = vanlieu165 retail price
+
+
+class ManualIn(BaseModel):
+    items: list[ManualItem] | None = None  # null = stop typing items in
+
+
+@router.get("/payment-methods")
+def payment_methods(st: AppState = Depends(state), _u: User = Depends(current_user)):
+    store = st.settings.stores.target
+    return {
+        "methods": [{"id": m.id, "name": m.name} for m in store.methods()],
+        "defaults": {"transfer": store.default_method_id("transfer"),
+                     "cash": store.default_method_id("cash")},
+    }  # fmt: skip
+
+
 Action = Literal["approve", "unapprove", "reset", "unskip"]
 
 
@@ -354,6 +401,23 @@ def set_line(queue_id: int, position: int, body: LineIn, s: Session = Depends(db
         target_id=body.target_variant_id if "target_variant_id" in sent else review.UNSET,
         price=body.price if "price" in sent else review.UNSET,
     )  # fmt: skip
+    return _done(s, st, row)
+
+
+@router.patch("/queue/{queue_id}/payment")
+def set_payment(queue_id: int, body: PaymentIn, s: Session = Depends(db),
+                st: AppState = Depends(state), u: User = Depends(current_user)):  # fmt: skip
+    row = _row(s, queue_id)
+    review.set_payment(s, row, body.payment_method_id, u.username, st.settings.stores.target)
+    return _done(s, st, row)
+
+
+@router.put("/queue/{queue_id}/manual")
+def set_manual(queue_id: int, body: ManualIn, s: Session = Depends(db),
+               st: AppState = Depends(state), u: User = Depends(current_user)):  # fmt: skip
+    row = _row(s, queue_id)
+    items = None if body.items is None else [i.model_dump() for i in body.items]
+    review.set_manual(s, row, items, u.username, st.catalogs.targets())
     return _done(s, st, row)
 
 

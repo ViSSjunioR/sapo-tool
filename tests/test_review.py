@@ -133,3 +133,12 @@ def test_name_index_search():
     assert idx.search("hảo hảo")[0].id == 3
     assert [p.id for p in idx.search("2")] == [2]
     assert idx.search("  ") == []
+
+
+def test_search_prefers_word_starts():
+    from sapo_tool.search import NameIndex, Product
+
+    idx = NameIndex([Product(1, "Chân gà bách thảo", "Gói", 9000),
+                     Product(2, "Mì Hảo Hảo tôm chua cay gói 75g", "Gói", 4500)])  # fmt: skip
+    assert idx.search("hảo hảo")[0].id == 2
+    assert idx.search("thảo")[0].id == 1

@@ -39,7 +39,7 @@ from .money import format_vnd
 from .sheets import RowProblem
 from .source_orders import fetch_window
 from .timeutil import format_vn, vn_day_bounds
-from .validator import evaluate
+from .validator import evaluate_entry
 
 FetchOrders = Callable[[datetime, datetime], list[SourceOrder]]
 MODES = ("all", "sheet", "orders")
@@ -70,6 +70,7 @@ class PrepareSummary:
     day: date
     sheet_id: str
     statement_lines: int = 0
+    cash_lines: int = 0  # of statement_lines, from the cash tab (decisions #28)
     new_lines: int = 0
     statement_amount: int = 0
     fetch_window: tuple[datetime, datetime] | None = None
@@ -91,6 +92,7 @@ class PrepareSummary:
             "day": self.day.isoformat(),
             "sheet_id": self.sheet_id,
             "statement_lines": self.statement_lines,
+            "cash_lines": self.cash_lines,
             "new_lines": self.new_lines,
             "statement_amount": self.statement_amount,
             "fetch_window": [w.isoformat() for w in self.fetch_window]
@@ -114,15 +116,16 @@ class PrepareSummary:
             f"{MODE_LABELS[self.mode]} – ngày {self.day:%d-%m-%Y}"
             + (" (THỬ, không lưu)" if self.dry_run else ""),
         ]
+        cash = f" (có {self.cash_lines} dòng tab Tiền mặt)" if self.cash_lines else ""
         if self.mode == "orders":
             out.append(
                 f"Sao kê: không đọc lại sheet, dùng {self.statement_lines} dòng đã đọc lúc "
-                f"{format_vn(self.sheet_read_at) if self.sheet_read_at else '?'}"
+                f"{format_vn(self.sheet_read_at) if self.sheet_read_at else '?'}{cash}"
             )
         else:
             out.append(
                 f"Sao kê: {self.statement_lines} dòng tiền vào ({self.new_lines} dòng mới), "
-                f"tổng {format_vnd(self.statement_amount)} đ"
+                f"tổng {format_vnd(self.statement_amount)} đ{cash}"
             )
         if self.mode == "sheet":
             out.append("Đơn gốc: không tải mới, dùng các đơn đã tải trước đó")
@@ -178,6 +181,7 @@ def run_prepare(
 
     summary = PrepareSummary(day=day, sheet_id=sheet_id, problems=list(problems), mode=mode)
     summary.statement_lines = len(lines)
+    summary.cash_lines = sum(1 for x in lines if x.kind == "cash")
     summary.statement_amount = sum(x.amount for x in lines)
     if mode == "orders":
         summary.sheet_read_at = repo.get_last_read_at(session, day)
@@ -228,7 +232,8 @@ def run_prepare(
         if x.key in edits and edits[x.key][0].get("source_order_id") in by_id
     }
     pinned_ids = set(pins.values())
-    to_link = [x for x in todo if x.key not in pins]
+    # Cash lines (rough times) are never linked automatically (decisions #28).
+    to_link = [x for x in todo if x.key not in pins and x.kind != "cash"]
     # Lines already handled by hand still take part in linking, so their source
     # orders are not handed to another line (decisions #17).
     linked = dict(zip(
@@ -238,21 +243,21 @@ def run_prepare(
         strict=True,
     ))  # fmt: skip
 
+    taken = used | pinned_ids | {lk.source_order_id for lk in linked.values() if lk.source_order_id}
     for line in todo:
+        ov = edits.get(line.key, ({}, []))[0]
         if line.key in pins:
             sid = pins[line.key]
             cands = edits[line.key][1] or [sid]
             lk = LinkResult(line.key, sid, tuple(cands if sid in cands else [sid, *cands]), None)
+        elif line.kind == "cash":
+            lk = LinkResult(line.key, None, cash_candidates(line, pool, taken), Reason.CASH_PICK)
         else:
             lk = linked[line.key]
         order = by_id.get(lk.source_order_id) if lk.source_order_id else None
-        ov = edits.get(line.key, ({}, []))[0]
-        same = order is not None and ov.get("source_order_id") == order.id
-        draft = evaluate(
-            line, lk, order, lookup, targets, ex_src, ex_tgt,
-            repo.int_keys(ov.get("targets")) if same else None,
-            repo.int_keys(ov.get("prices")) if same else None,
-        )  # fmt: skip
+        if ov.get("manual") is not None:
+            order = None
+        draft = evaluate_entry(line, lk, order, ov, lookup, targets, ex_src, ex_tgt)
         if line.sheet_status in manual_values:
             draft = replace(draft, status=QueueStatus.MANUAL, reasons=())
         repo.save_draft(session, draft, order.code if order else None)
@@ -268,6 +273,14 @@ def run_prepare(
 
     session.flush()
     return summary
+
+
+def cash_candidates(line: StatementLine, pool: list[SourceOrder], taken: set[int]) -> tuple[int, ...]:
+    """Source orders whose non-transfer part equals a cash line's amount, nearest in
+    time first; only a suggestion, the sale picks (decisions #28)."""
+    hits = [o for o in pool if o.id not in taken and o.total - o.transfer_amount == line.amount]
+    hits.sort(key=lambda o: abs((o.created_on_utc - line.time_utc).total_seconds()))
+    return tuple(o.id for o in hits[:10])
 
 
 def prepare(
@@ -314,8 +327,9 @@ def prepare(
     else:
         # Sheet first: a wrong link fails fast, before any Sapo call.
         lines, problems = read_statement(
-            sheet_id, st.tab_gid, day, st.columns, env.google_service_account_file
-        )
+            sheet_id, st.tab_gid, day, st.columns, env.google_service_account_file,
+            st.cash_tab_title,
+        )  # fmt: skip
     if not lines:
         raise PrepareError(
             f"Sheet không có dòng tiền vào nào của ngày {day:%d-%m-%Y}. "

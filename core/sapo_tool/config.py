@@ -16,6 +16,11 @@ class SourceStore(BaseModel):
     base_url: str
 
 
+class PaymentMethod(BaseModel):
+    id: int
+    name: str
+
+
 class TargetStore(BaseModel):
     name: str
     base_url: str
@@ -23,8 +28,26 @@ class TargetStore(BaseModel):
     source_id: int
     price_list_id: int
     assignee_id: int
-    payment_method_id: int
+    payment_method_id: int  # default for transfer statement lines
     payment_method_name: str
+    cash_payment_method_id: int | None = None  # default for the cash tab (decisions #28)
+    # Methods a sale may pick per order (ids from GET /admin/payment_methods.json)
+    payment_methods: list[PaymentMethod] = []
+
+    def methods(self) -> list[PaymentMethod]:
+        out = list(self.payment_methods)
+        if all(m.id != self.payment_method_id for m in out):
+            out.insert(0, PaymentMethod(id=self.payment_method_id, name=self.payment_method_name))
+        cash = self.cash_payment_method_id
+        if cash is not None and all(m.id != cash for m in out):
+            out.append(PaymentMethod(id=cash, name="Tiền mặt"))
+        return out
+
+    def method(self, method_id: int) -> PaymentMethod | None:
+        return next((m for m in self.methods() if m.id == method_id), None)
+
+    def default_method_id(self, kind: str) -> int | None:
+        return self.cash_payment_method_id if kind == "cash" else self.payment_method_id
 
 
 class Stores(BaseModel):
@@ -47,6 +70,7 @@ class StatementColumns(BaseModel):
 class StatementSheet(BaseModel):
     default_id: str
     tab_gid: int = 0
+    cash_tab_title: str = "Tiền mặt"  # optional tab of cash sales, same columns (#28)
     columns: StatementColumns
     status_values: dict[str, str]
 
