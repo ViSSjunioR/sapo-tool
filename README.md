@@ -25,6 +25,22 @@ python -m sapo_tool.sapo_client --login   # đăng nhập cả 2 cửa hàng tro
 python -m sapo_tool.sapo_client --ping    # kiểm tra
 ```
 
+## Chạy giao diện cho sale
+Cần Node.js (một lần, hoặc mỗi khi giao diện thay đổi):
+```powershell
+cd frontend; npm install; npm run build; cd ..
+```
+Tạo tài khoản (hỏi mật khẩu; `--admin` cho quản lý):
+```powershell
+.venv\Scripts\python -m backend.users add sale01
+.venv\Scripts\python -m backend.users list      # passwd <tên> · disable <tên>
+```
+Chạy máy chủ (sale mở `http://<IP máy này>:8000` trong mạng nội bộ):
+```powershell
+.venv\Scripts\python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+```
+Khi sửa giao diện: chạy thêm `cd frontend; npm run dev` rồi mở `http://localhost:5173`.
+
 ## Làm việc với Claude Code
 ```powershell
 cd sapo-tool

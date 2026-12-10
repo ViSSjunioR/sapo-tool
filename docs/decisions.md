@@ -86,3 +86,13 @@ VN, tính cả hôm nay; `storage.keep_days`). Bảng ánh xạ, lịch sử án
 dữ liệu cũ. Có lệnh xuất/nhập bảng ánh xạ ra JSON để giữ bản ở nơi khác. **Lý do:**
 người dùng chỉ cần tra đơn trong vài ngày; bảng ánh xạ là dữ liệu duy nhất do người làm
 ra, mất là phải ghép lại từ đầu. SQLite đủ dùng lâu dài (DB ổn định khoảng 10–20 MB).
+
+## 25. Sửa trên màn chi tiết được giữ khi tải lại
+Sale đổi đơn gốc, đổi sản phẩm hoặc giá của một món trên màn chi tiết: lưu vào
+`queue_orders.overrides`, chỉ cho đơn đó (không vào bảng ánh xạ, #22). Tool 1 chạy lại thì
+giữ đơn gốc sale đã chọn (nếu đơn đó chưa bị dòng đã duyệt khác dùng) và áp lại các sửa
+món/giá. Đổi đơn gốc thì bỏ các sửa món/giá cũ (vị trí món thuộc đơn cũ). Duyệt chỉ được
+khi đánh giá lại không còn lý do nào (tổng khớp đúng, đủ ghép, đủ tồn theo danh mục cache);
+tool 2 kiểm tra lại trước khi tạo. Ghép món trên màn Bảng ánh xạ thì tính lại ngay các dòng
+đang mở có món đó. **Lý do:** "Tải dữ liệu" chạy nhiều lần mỗi ngày, không được xóa công
+sức của sale.

@@ -11,10 +11,12 @@ Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm 
    (`null` = hold). Lô 1–4 đã phủ hết món có ≥4 đơn và phần đầu món 3 đơn; tiếp: phần
    còn lại món 3 đơn, rồi 2 đơn. Màn Bảng ánh xạ đã duyệt (canvas màn 3). Sau đó: danh
    sách loại trừ → variant cụ thể.
-2. **(Tiếp theo)** Cờ `edited` trên `queue_orders`, rồi backend `POST /api/fetch` (gọi `tool1_prepare.prepare`) + màn chính theo bản phác đã
-   duyệt (link trong `architecture.md`). Mặc định tạm cho các điểm chưa chốt: sửa giá chỉ
-   trên đơn đó; Duyệt chỉ khi tổng khớp đúng; hộp xác nhận trước Tạo đơn; dòng mới nhất
-   lên đầu.
+2. **Giao diện cho sale: đã xong bản đầu** (backend FastAPI + React, decisions #25). Chạy
+   thử trên bản sao DB thật bằng Playwright: đăng nhập, danh sách, chi tiết (chọn sản
+   phẩm, sửa giá, bỏ sửa), Bảng ánh xạ (ghép, bỏ ghép). Chưa thử "Tải dữ liệu" thật qua
+   giao diện. Việc người dùng cần làm: tạo tài khoản sale, chọn máy chạy máy chủ (README).
+   Còn thiếu: nhật ký `audit_log` (hiện có `edited_by`, `approved_by`, `mapping_history`),
+   màn danh sách loại trừ.
 3. Tool 2 (`order_builder`, `tool2_create`) – thử 1 đơn thật.
 
 Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (decisions #22) → cần cờ
@@ -43,6 +45,8 @@ Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (de
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-10: backend API + giao diện (danh sách, chi tiết, bảng ánh xạ, đăng nhập); sửa
+  của sale giữ qua lần tải sau (#25). 111 test.
 - 2026-12-10: DB: WAL + chờ khóa; giữ 10 ngày dữ liệu ngày, ánh xạ giữ mãi + lịch sử
   ánh xạ, sao lưu hằng ngày, xuất/nhập ánh xạ (`python -m sapo_tool.maintenance`). Tạm
   dừng ghép món theo lô (người dùng sẽ báo khi cần).

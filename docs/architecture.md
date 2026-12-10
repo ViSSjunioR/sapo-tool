@@ -59,24 +59,25 @@ giữ mãi. Bản sao DB mỗi ngày ở `data/backups/` (giữ 30 bản).
 - `runs`: tool, started, finished, summary (JSON), dry_run
 
 ## Backend (`backend/`)
-- `GET /api/summary?date=` – số liệu tổng quan ngày
-- `GET /api/queue?date=&status=` – danh sách
-- `GET /api/queue/{id}` – chi tiết + món + ứng viên đơn gốc
-- `PATCH /api/queue/{id}/lines/{line_id}` – đổi món ghép (target_variant_id)
-- `PATCH /api/queue/{id}/source` – chọn đơn gốc (khi trùng)
-- `POST /api/queue/{id}/approve` – chạy validator; chỉ nhận khi hợp lệ
-- `POST /api/queue/{id}/skip` – bỏ qua kèm ghi chú
-- `GET /api/catalog/search?store=source|target&q=` – tìm sản phẩm (danh mục cache)
-- `GET /api/mappings?q=&status=` · `POST /api/mappings` {source_variant_id,
-  target_variant_id} → `confirmed` · `DELETE /api/mappings/{source_variant_id}`
-  (màn Bảng ánh xạ, decisions #22; cần thêm danh mục bachoavanlieu ~28.800 variant)
-- `POST /api/fetch?date=` – nút "Tải dữ liệu": chạy tool 1, trả tóm tắt hoặc lỗi
-  tiếng Việt (không đọc được sheet, hết phiên Sapo, không có dòng tiền vào)
-- `POST /api/create` body `{statement_line_ids: [...]}` – chạy tool 2 cho các dòng đã chọn
-  (chỉ nhận `ready`/`approved`)
-- `GET /api/runs` – lịch sử chạy
-- Auth: đăng nhập session cookie; mọi thao tác ghi `audit_log`
-- Một lần chạy tại một thời điểm (lock); tool 2 không tự chạy theo lịch (decisions #16)
+FastAPI, đăng nhập bằng cookie phiên (`users`, mật khẩu scrypt; `python -m backend.users`).
+`main.py` (app, đăng nhập, phục vụ `frontend/dist`) · `routes_queue.py` · `routes_mapping.py`
+· `jobs.py` (một việc nền tại một thời điểm) · `state.py` (danh mục cache, đọc lại khi file đổi).
+Logic sửa/duyệt nằm trong `core/sapo_tool/review.py`; tìm sản phẩm trong `search.py`.
+- `POST /api/login` · `POST /api/logout` · `GET /api/me`
+- `GET /api/day?date=` – dòng sao kê + trạng thái + số liệu ô
+- `POST /api/fetch` {date, sheet_link} – nút "Tải dữ liệu": chạy tool 1 nền; `GET /api/job`
+  để theo dõi (lỗi tiếng Việt: sheet, hết phiên Sapo, không có dòng tiền vào)
+- `GET /api/queue/{id}` – chi tiết: món, tồn, giá, đơn gốc cùng số tiền trong ngày
+- `POST /api/queue/{id}/source` · `PATCH /api/queue/{id}/lines/{pos}` {target_variant_id?,
+  price?} (null = về mặc định) · `POST /api/queue/{id}/approve|unapprove|reset|unskip` ·
+  `POST /api/queue/{id}/skip` {note}. Sửa chỉ cho đơn đó, giữ qua lần tải sau (#22, #25)
+- `GET /api/catalog/target?q=` · `GET /api/catalog/status` · `POST /api/catalog/refresh`
+  {store} (tải danh mục, chạy nền)
+- `GET /api/mapping/items?filter=todo|done|all&q=` · `GET /api/mapping/suggest?name=&unit=&price=&q=`
+  · `POST /api/mappings` {source_variant_id, target_variant_id (0 = không có bên 165)} →
+  `confirmed` và tính lại các dòng đang mở có món đó · `DELETE /api/mappings/{id}` ·
+  `GET /api/mappings/recent`
+- `POST /api/create` – tool 2, hiện trả 501 (chưa làm)
 
 ## Frontend (`frontend/`)
 Bản phác đã được người dùng duyệt (2026-12-10):
@@ -85,6 +86,9 @@ https://claude.ai/artifact/6hQnUWn4Fvjf5PrXwR323x (màn Danh sách sao kê + Chi
 Màn chính (theo ngày): nút **Tải dữ liệu** → bảng dòng sao kê (giờ, số tiền, nội dung,
 đơn gốc, tổng đơn vanlieu165, trạng thái, lý do) có ô chọn; chỉ chọn được dòng
 `ready`/`approved`; nút **Tạo đơn (n dòng)**. Lỗi tải hiển thị thành thông báo.
+
+Đã làm (React 19 + antd 6 + TanStack Query, `frontend/src/pages/`): Đăng nhập, Danh sách
+sao kê (`/`), Chi tiết (`/dong/:id`), Bảng ánh xạ (`/anh-xa`).
 
 Màn khác: Đăng nhập · Chi tiết đơn
 (đối chiếu món gốc ↔ món vanlieu165, ô tìm sản phẩm, tổng tính lại tức thì, nút Duyệt

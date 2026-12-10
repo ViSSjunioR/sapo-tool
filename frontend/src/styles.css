@@ -1,0 +1,58 @@
+body { margin: 0; background: #F4F5F7; color: #1D2330; }
+.app-header {
+  background: #fff; border-bottom: 1px solid #E3E6EB; padding: 12px 32px;
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+}
+.app-header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.app-header .sub { font-size: 13px; color: #5B6472; }
+.app-header nav { display: flex; gap: 16px; align-items: center; font-size: 14px; }
+.app-header nav a { color: #1F4FB8; text-decoration: none; }
+.app-header nav a.active { color: #1D2330; font-weight: 600; }
+.page { max-width: 1440px; margin: 0 auto; padding: 24px 32px 96px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 16px; }
+.panel { background: #fff; border: 1px solid #E3E6EB; border-radius: 10px; }
+.panel-pad { padding: 16px 20px; }
+.panel-head { padding: 14px 16px; border-bottom: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 10px; }
+.panel-head h2, .panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.muted { color: #5B6472; font-size: 13px; }
+.small { font-size: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { background: #fff; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px;
+  display: flex; flex-direction: column; gap: 2px; cursor: pointer; text-align: left; font: inherit; }
+.tile.active { border-color: #1F5EFF; box-shadow: inset 0 0 0 1px #1F5EFF; }
+.tile .label { font-size: 12px; color: #5B6472; }
+.tile .count { font-size: 22px; font-weight: 700; }
+.tile .amount { font-size: 12px; color: #5B6472; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.right { text-align: right; }
+.bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff;
+  border-top: 1px solid #C9D6FF; box-shadow: 0 -4px 12px rgba(16,24,40,.06); z-index: 10; }
+.bottom-bar .inner { max-width: 1440px; margin: 0 auto; padding: 12px 32px; box-sizing: border-box;
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .detail-grid { grid-template-columns: 1fr; } }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 24px; }
+.kv > div { display: flex; flex-direction: column; gap: 2px; }
+.kv .k { font-size: 12px; color: #5B6472; }
+.cand { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid #E3E6EB; border-radius: 8px; cursor: pointer; }
+.cand.on { border-color: #1F5EFF; background: #F2F6FF; }
+.cand.off { opacity: .55; cursor: not-allowed; }
+.sumrow { display: flex; justify-content: space-between; padding: 6px 0; }
+.map-cols { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.map-cols > section { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; }
+.pick-list { max-height: 560px; overflow-y: auto; }
+.pick { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%;
+  padding: 11px 16px; border: 0; border-bottom: 1px solid #EEF0F3; background: #fff; font: inherit;
+  cursor: pointer; text-align: left; }
+.pick:hover { background: #FAFBFD; }
+.pick.on { background: #F2F6FF; box-shadow: inset 3px 0 0 #1F5EFF; }
+.pick .name { font-size: 14px; font-weight: 500; }
+.chip { flex: none; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip.todo { background: #FFF1E0; color: #8F4500; }
+.chip.done { background: #E6F4EA; color: #1E6B34; }
+.chip.none { background: #EEF0F3; color: #4A5260; }
+.ok { color: #1E6B34; } .warn { color: #8F4500; } .bad { color: #B42318; }
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.login-box { width: 360px; background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; padding: 28px; }
+pre.summary { white-space: pre-wrap; font: 13px/1.5 inherit; margin: 8px 0 0; }
