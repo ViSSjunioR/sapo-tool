@@ -7,8 +7,10 @@ Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm 
    `mapping.py` chuẩn hóa tên + rapidfuzz lấy ứng viên (tên + đơn vị + giá), Claude chọn,
    lưu `name_mappings`; ưu tiên các món xuất hiện trong đơn chuyển khoản. Skill
    `dong-bo-san-pham`. Danh sách loại trừ từ sheet → variant cụ thể.
-2. Backend `POST /api/fetch` (gọi `tool1_prepare.prepare`) + màn chính: ô link sheet,
-   nút Tải dữ liệu, bảng mọi dòng sao kê + trạng thái, chọn dòng → Tạo đơn.
+2. Backend `POST /api/fetch` (gọi `tool1_prepare.prepare`) + màn chính theo bản phác đã
+   duyệt (link trong `architecture.md`). Mặc định tạm cho các điểm chưa chốt: sửa giá chỉ
+   trên đơn đó; Duyệt chỉ khi tổng khớp đúng; hộp xác nhận trước Tạo đơn; dòng mới nhất
+   lên đầu.
 3. Tool 2 (`order_builder`, `tool2_create`) – thử 1 đơn thật.
 
 ## Câu hỏi mở
@@ -34,6 +36,7 @@ Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm 
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-10: bản phác giao diện 2 màn (danh sách sao kê, chi tiết dòng) – người dùng duyệt.
 - 2026-12-10: bước 5–6 tool 1: catalog vanlieu165 (giá bán lẻ, tồn theo variant gốc),
   `tool1_prepare` (CLI + `prepare()` cho backend, `--dry-run`), trạng thái `manual`, lý do
   `source_returned`, nhớ link sheet theo ngày. Decisions #17–#20.

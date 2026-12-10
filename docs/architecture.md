@@ -66,6 +66,9 @@
 - Một lần chạy tại một thời điểm (lock); tool 2 không tự chạy theo lịch (decisions #16)
 
 ## Frontend (`frontend/`)
+Bản phác đã được người dùng duyệt (2026-12-10):
+https://claude.ai/artifact/6hQnUWn4Fvjf5PrXwR323x (màn Danh sách sao kê + Chi tiết dòng).
+
 Màn chính (theo ngày): nút **Tải dữ liệu** → bảng dòng sao kê (giờ, số tiền, nội dung,
 đơn gốc, tổng đơn vanlieu165, trạng thái, lý do) có ô chọn; chỉ chọn được dòng
 `ready`/`approved`; nút **Tạo đơn (n dòng)**. Lỗi tải hiển thị thành thông báo.
