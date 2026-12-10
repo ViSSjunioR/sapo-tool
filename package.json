@@ -1,0 +1,19 @@
+{
+  "name": "sapo-tool",
+  "private": true,
+  "description": "Lệnh tắt cho người quen npm. Python chạy qua .venv, không cần kích hoạt.",
+  "scripts": {
+    "start": ".\\start.bat",
+    "dev": ".\\dev.bat",
+    "build": "npm --prefix frontend run build",
+    "user:add": ".venv\\Scripts\\python.exe -m backend.users add",
+    "user:passwd": ".venv\\Scripts\\python.exe -m backend.users passwd",
+    "user:disable": ".venv\\Scripts\\python.exe -m backend.users disable",
+    "user:list": ".venv\\Scripts\\python.exe -m backend.users list",
+    "sapo:login": ".venv\\Scripts\\python.exe -m sapo_tool.sapo_client --login",
+    "sapo:ping": ".venv\\Scripts\\python.exe -m sapo_tool.sapo_client --ping",
+    "backup": ".venv\\Scripts\\python.exe -m sapo_tool.maintenance backup",
+    "mapping:export": ".venv\\Scripts\\python.exe -m sapo_tool.maintenance export data/mapping/mappings_export.json",
+    "test": ".venv\\Scripts\\python.exe -m pytest -q"
+  }
+}

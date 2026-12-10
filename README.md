@@ -25,21 +25,23 @@ python -m sapo_tool.sapo_client --login   # đăng nhập cả 2 cửa hàng tro
 python -m sapo_tool.sapo_client --ping    # kiểm tra
 ```
 
-## Chạy giao diện cho sale
-Cần Node.js (một lần, hoặc mỗi khi giao diện thay đổi):
+## Chạy app (giao diện cho sale)
+Cần Node.js. Bấm đúp **`start.bat`**, hoặc trong thư mục dự án:
 ```powershell
-cd frontend; npm install; npm run build; cd ..
+npm start          # build giao diện + bật máy chủ cổng 8000, tự mở trình duyệt
+npm run dev        # khi sửa code: backend tự tải lại + giao diện ở http://localhost:5173
 ```
-Tạo tài khoản (hỏi mật khẩu; `--admin` cho quản lý):
-```powershell
-.venv\Scripts\python -m backend.users add sale01
-.venv\Scripts\python -m backend.users list      # passwd <tên> · disable <tên>
-```
-Chạy máy chủ (sale mở `http://<IP máy này>:8000` trong mạng nội bộ):
-```powershell
-.venv\Scripts\python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
-```
-Khi sửa giao diện: chạy thêm `cd frontend; npm run dev` rồi mở `http://localhost:5173`.
+Cửa sổ in ra địa chỉ cho máy khác trong mạng (`http://<IP>:8000`); giữ cửa sổ mở,
+Ctrl+C để tắt. Đổi cổng: `set PORT=9000` trước khi chạy.
+
+Lệnh khác (Python chạy qua `.venv`, không cần kích hoạt):
+| Lệnh | Việc |
+|---|---|
+| `npm run user:add -- sale01` | tạo tài khoản (hỏi mật khẩu; thêm `--admin`) |
+| `npm run user:list` · `user:passwd -- <tên>` · `user:disable -- <tên>` | quản lý tài khoản |
+| `npm run sapo:ping` · `npm run sapo:login` | kiểm tra / đăng nhập lại Sapo |
+| `npm run backup` · `npm run mapping:export` | sao lưu DB · xuất bảng ánh xạ ra JSON |
+| `npm test` | chạy test |
 
 ## Làm việc với Claude Code
 ```powershell
