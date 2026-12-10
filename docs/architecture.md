@@ -20,12 +20,16 @@
 | `linker.py` | Ghép dòng sao kê ↔ đơn gốc (quy tắc ở decisions #6) |
 | `validator.py` | Đánh giá một đơn chờ → `ready` hoặc `needs_review` + danh sách lý do |
 | `order_builder.py` | Dựng payload `orders/pos.json` từ đơn chờ đã hợp lệ |
-| `tool1_prepare.py` | CLI: chạy chuẩn bị cho một ngày |
+| `source_orders.py` | Tải đơn bachoavanlieu theo khoảng giờ, lọc hủy/không chuyển khoản, lưu DB |
+| `tool1_prepare.py` | Hàm `prepare(date)` (backend gọi) + CLI: tải tăng dần, ghép, đánh giá, ghi hàng chờ |
 | `tool2_create.py` | CLI: tạo đơn `ready`/`approved`, có `--dry-run` |
 
 ## Dữ liệu (SQLite)
-- `statement_lines`: id (mã dòng = ngày + STT), sheet_id, row, time_utc, amount,
-  description, status_in_sheet
+- `statement_lines`: id (hash giờ + số tiền + nội dung, decisions #11), date, sheet_id,
+  row, time_utc, amount, description, status_in_sheet
+- `source_orders`: id, code, created_on_utc, transfer_amount, total, status, raw (JSON),
+  linked_statement_line_id
+- `fetch_state`: date, fetched_until_utc (mốc tải đơn gốc lần cuối, decisions #15)
 - `queue_orders`: id, statement_line_id, source_order_id/code, status
   (`ready` | `needs_review` | `approved` | `creating` | `created` | `error` | `skipped`),
   reasons (JSON), vanlieu_order_id/code, approved_by, approved_at, created_at, error
@@ -47,11 +51,19 @@
 - `POST /api/queue/{id}/approve` – chạy validator; chỉ nhận khi hợp lệ
 - `POST /api/queue/{id}/skip` – bỏ qua kèm ghi chú
 - `GET /api/catalog/search?q=` – tìm sản phẩm vanlieu165
-- `POST /api/runs/tool1`, `POST /api/runs/tool2` – chạy nền; `GET /api/runs`
+- `POST /api/fetch?date=` – nút "Tải dữ liệu": chạy tool 1, trả tóm tắt hoặc lỗi
+  tiếng Việt (không đọc được sheet, hết phiên Sapo, không có dòng tiền vào)
+- `POST /api/create` body `{statement_line_ids: [...]}` – chạy tool 2 cho các dòng đã chọn
+  (chỉ nhận `ready`/`approved`)
+- `GET /api/runs` – lịch sử chạy
 - Auth: đăng nhập session cookie; mọi thao tác ghi `audit_log`
-- Job nền: tool 2 tự chạy mỗi N phút (cấu hình), một tiến trình tại một thời điểm (lock)
+- Một lần chạy tại một thời điểm (lock); tool 2 không tự chạy theo lịch (decisions #16)
 
 ## Frontend (`frontend/`)
-Màn hình: Đăng nhập · Tổng quan ngày · Danh sách cần xác nhận · Chi tiết đơn
+Màn chính (theo ngày): nút **Tải dữ liệu** → bảng dòng sao kê (giờ, số tiền, nội dung,
+đơn gốc, tổng đơn vanlieu165, trạng thái, lý do) có ô chọn; chỉ chọn được dòng
+`ready`/`approved`; nút **Tạo đơn (n dòng)**. Lỗi tải hiển thị thành thông báo.
+
+Màn khác: Đăng nhập · Chi tiết đơn
 (đối chiếu món gốc ↔ món vanlieu165, ô tìm sản phẩm, tổng tính lại tức thì, nút Duyệt
 chỉ bật khi hợp lệ) · Bảng ánh xạ & loại trừ · Nhật ký.

@@ -29,3 +29,25 @@ Thêm quyết định mới ở cuối, kèm ngày. Không xóa quyết định 
 10. **(2026-12-10) Chạy trên một máy chủ luôn bật, đã đăng nhập Sapo.** Sale truy cập qua
     mạng nội bộ; truy cập từ xa thì qua Tailscale/Cloudflare Tunnel + đăng nhập.
     Không mở thẳng ra internet.
+11. **(2026-12-10) Khóa dòng sao kê = hash(giờ, số tiền, nội dung).** Không dùng STT vì
+    sheet có thể được dán tiếp/sắp xếp lại. Số dòng (row) chỉ lưu để ghi ngược cột F.
+    Mã ghi vào `note` đơn (#8) là hash rút gọn.
+12. **(2026-12-10) Số tiền sao kê so với tổng `prepayments` chuyển khoản của đơn gốc**
+    (không so `order.total`). Đơn trả một phần tiền mặt + một phần chuyển khoản vẫn ghép
+    được theo phần chuyển khoản. (Làm rõ #6.)
+13. **(2026-12-10) Giá món trên đơn vanlieu165 = giá bán lẻ vanlieu165** (price list
+    2374621), tạm thời. Tổng đơn khác số tiền sao kê → `needs_review: amount_mismatch`
+    để sale kiểm tra và sửa.
+14. **(2026-12-10) Nhiều ứng viên → chọn theo giờ gần nhất** (thay cho lý do "nhiều đơn
+    gốc cùng khớp" ở #2). Ghép toàn cục: xếp mọi cặp (dòng sao kê, đơn gốc) hợp lệ theo
+    |Δt| tăng dần, gán lần lượt, mỗi đơn gốc/dòng dùng một lần. Các ứng viên khác vẫn lưu
+    để sale đổi. Chỉ khi |Δt| bằng nhau tuyệt đối mới `needs_review: multiple_sources`.
+15. **(2026-12-10) Tải dữ liệu tăng dần, 2–3 lần/ngày.** Mỗi lần "Tải dữ liệu" lấy đơn
+    gốc từ mốc lần trước (lùi 15 phút chồng lấn) đến hiện tại, lưu vào DB; đọc lại toàn
+    bộ sao kê trong ngày. Ghép chạy trên mọi dòng sao kê chưa có đơn với mọi đơn gốc đã
+    lưu chưa được ghép, nên dòng `no_source` ở lần trước được thử lại ở lần sau.
+16. **(2026-12-10) Luồng giao diện: Tải dữ liệu → danh sách → người dùng chọn dòng để tạo
+    đơn.** Không còn tool 2 tự chạy theo lịch (thay cho "job nền tool 2 mỗi N phút" ở
+    kiến trúc). Chỉ chọn được dòng `ready`/`approved`. Tải lỗi hoặc không có dữ liệu
+    (không đọc được sheet, hết phiên Sapo, không có dòng tiền vào) → báo rõ cho người
+    dùng, không ghi gì.

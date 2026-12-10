@@ -42,6 +42,7 @@ matching:
   window_after_minutes: 10
   transfer_payment_method_ids: [203194, 3666001, 1813364, 2914874, 3347565, 3347566]
   fuzzy_candidates: 10
+  fetch_overlap_minutes: 15      # mỗi lần tải đơn gốc lùi lại so với mốc lần trước
 
 sapo:
   page_limit: 250
@@ -49,4 +50,4 @@ sapo:
   max_retries: 3
 
 tool2:
-  auto_run_minutes: 10
+  auto_run_minutes: 0            # 0 = tắt; người dùng chọn dòng rồi bấm Tạo đơn (decisions #16)
