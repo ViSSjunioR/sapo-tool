@@ -3,10 +3,13 @@
 ## Việc tiếp theo
 Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm tay (cột F),
 13 cần xem (12 món chưa ghép, 1 không có đơn gốc); 71 món bachoavanlieu chưa có ánh xạ.
-1. **Giai đoạn 2 – bảng ánh xạ món** (decisions #4, #5): tải danh mục bachoavanlieu,
-   `mapping.py` chuẩn hóa tên + rapidfuzz lấy ứng viên (tên + đơn vị + giá), Claude chọn,
-   lưu `name_mappings`; ưu tiên các món xuất hiện trong đơn chuyển khoản. Skill
-   `dong-bo-san-pham`. Danh sách loại trừ từ sheet → variant cụ thể.
+1. **Giai đoạn 2 – bảng ánh xạ món** (đang làm): `mapping.py` có `worklist` / `apply` /
+   `stats`. Lô 1 (40 món nhiều đơn nhất): ghép 23, bỏ ngỏ 17 (không rõ vị, loại thuốc lá,
+   gói↔kg, không thấy bên 165). Quyết định trong `data/mapping/batch_*.json`.
+   **Quy mô:** 2 ngày (483 đơn chuyển khoản) có 1.362 món khác nhau; chỉ 202 món có ≥3 đơn;
+   157 đơn có ≥6 món → một đơn "sẵn sàng" cần mọi món đã ghép. Phủ hiện tại: 163/2.294
+   dòng, 6/483 đơn. Chờ người dùng chọn cách tăng tốc (tự nhận ứng viên rất chắc?).
+   Sau đó: danh sách loại trừ từ sheet → variant cụ thể.
 2. Backend `POST /api/fetch` (gọi `tool1_prepare.prepare`) + màn chính theo bản phác đã
    duyệt (link trong `architecture.md`). Mặc định tạm cho các điểm chưa chốt: sửa giá chỉ
    trên đơn đó; Duyệt chỉ khi tổng khớp đúng; hộp xác nhận trước Tạo đơn; dòng mới nhất
