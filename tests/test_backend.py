@@ -53,7 +53,7 @@ def client(tmp_path):
         (3, vn("10-12-2026 09:30:00"), 30000, "B chuyen tien", "Chưa tạo"),
     ])  # fmt: skip
 
-    def fake_prepare(day, link):
+    def fake_prepare(day, link, mode="all"):
         if day != DAY:
             raise PrepareError("Sheet không có dòng tiền vào nào.")
         from sapo_tool.catalog import build_targets, load_catalog
@@ -66,7 +66,7 @@ def client(tmp_path):
             summary = run_prepare(
                 s, SETTINGS, day, "1sfyKiB38xFMOUZV9cb9JnzRP9ftQelUFtzzTIK8Jf-g", stmt, [],
                 lambda a, b: [o for o in orders if a <= o.created_on_utc <= b],
-                targets, vn("10-12-2026 12:00:00"),
+                targets, vn("10-12-2026 12:00:00"), mode,
             )  # fmt: skip
             s.commit()
         return summary
@@ -125,7 +125,7 @@ def test_fetch_review_approve_flow(client):
     login(client)
     assert client.post("/api/fetch", json={"date": "2026-12-10"}).status_code == 400
     job = run_fetch(client)
-    assert job["state"] == "done" and "Ngày 10-12-2026" in job["message"]
+    assert job["state"] == "done" and "ngày 10-12-2026" in job["message"]
 
     day = client.get("/api/day?date=2026-12-10").json()
     assert day["sheet_link"].startswith("https://docs.google.com/")
@@ -194,3 +194,23 @@ def test_create_runs_tool2_job(client):
             break
         time.sleep(0.01)
     assert job["state"] == "done" and job["details"]["dry_run"] is True
+
+
+def test_fetch_modes(client):
+    login(client)
+    link = "https://docs.google.com/spreadsheets/d/1sfyKiB38xFMOUZV9cb9JnzRP9ftQelUFtzzTIK8Jf-g/edit"
+    r = client.post("/api/fetch", json={"date": "2026-12-10", "mode": "orders"})
+    assert r.status_code == 400 and "Cập nhật sao kê" in r.json()["detail"]
+    r = client.post("/api/fetch", json={"date": "2026-12-10", "sheet_link": link, "mode": "sheet"})
+    assert r.status_code == 200 and r.json()["label"] == "Cập nhật sao kê ngày 10-12-2026"
+    import time
+
+    for _ in range(200):
+        job = client.get("/api/job").json()
+        if job["state"] != "running":
+            break
+        time.sleep(0.01)
+    assert job["state"] == "done" and job["details"]["mode"] == "sheet"
+    assert job["details"]["orders_fetched"] == 0
+    r = client.post("/api/fetch", json={"date": "2026-12-10", "mode": "orders"})
+    assert r.status_code == 200 and r.json()["label"] == "Tải đơn Sapo ngày 10-12-2026"

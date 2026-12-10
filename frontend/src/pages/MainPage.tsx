@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, DatePicker, Input, Modal, Select, Table, Tag } from 'antd'
+import { Alert, Button, DatePicker, Input, Modal, Select, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -20,6 +20,12 @@ const TABS: { key: string; label: string; match: (s: string) => boolean }[] = [
 const TILES = ['ready', 'needs_review', 'approved', 'created', 'manual', 'skipped']
 const SELECTABLE = new Set(['ready', 'approved', 'error', 'creating'])
 const F_VALUES = ['Chưa tạo', 'Đang tạo', 'Đã tạo']
+type FetchMode = 'all' | 'sheet' | 'orders'
+const FETCH_HINT: Record<FetchMode, string> = {
+  sheet: 'Đang đọc sheet sao kê rồi ghép với đơn gốc đã tải, không gọi Sapo.',
+  orders: 'Đang tải đơn bachoavanlieu mới từ Sapo (khoảng 1 request/giây) rồi ghép lại, có thể mất vài phút.',
+  all: 'Đang đọc sheet và tải đơn gốc từ Sapo (khoảng 1 request/giây), có thể mất vài phút.',
+}
 
 export function useJob() {
   const qc = useQueryClient()
@@ -65,9 +71,18 @@ export default function MainPage() {
   useEffect(() => setSelected([]), [day])
 
   const fetchM = useMutation({
-    mutationFn: () => api.post<Job>('/api/fetch', { date: day, sheet_link: link.trim() || null }),
+    mutationFn: (mode: FetchMode) =>
+      api.post<Job>('/api/fetch', { date: day, sheet_link: link.trim() || null, mode }),
     onSuccess: (j) => qc.setQueryData(['job'], j),
   })
+  // Which button is busy: the clicked one, or the running job's kind (from its label).
+  const runningMode: FetchMode | null = fetchM.isPending
+    ? (fetchM.variables ?? 'all')
+    : running && job.data?.kind === 'fetch'
+      ? (job.data.label.startsWith('Cập nhật sao kê') ? 'sheet'
+        : job.data.label.startsWith('Tải đơn Sapo') ? 'orders' : 'all')
+      : null
+  const fetchBusy = running || fetchM.isPending
 
   const allRows = dayQ.data?.rows ?? []
   const rows = useMemo(
@@ -200,15 +215,33 @@ export default function MainPage() {
                 allowClear
               />
             </label>
-            <Button type="primary" size="large" loading={running || fetchM.isPending} onClick={() => fetchM.mutate()}>
-              Tải dữ liệu
-            </Button>
+            <Tooltip title="Chỉ đọc lại sheet sao kê (dòng tiền mới, cột F) rồi ghép với đơn gốc đã tải. Nhanh, không gọi Sapo.">
+              <Button type="primary" size="large" loading={runningMode === 'sheet'} disabled={fetchBusy && runningMode !== 'sheet'}
+                onClick={() => fetchM.mutate('sheet')}>
+                Cập nhật sao kê
+              </Button>
+            </Tooltip>
+            <Tooltip title={dayQ.data?.last_read_at
+              ? 'Chỉ tải đơn bachoavanlieu mới từ Sapo rồi ghép với sao kê đã đọc. Không đọc lại sheet.'
+              : 'Cần "Cập nhật sao kê" ngày này trước.'}>
+              <Button size="large" loading={runningMode === 'orders'}
+                disabled={!dayQ.data?.last_read_at || (fetchBusy && runningMode !== 'orders')}
+                onClick={() => fetchM.mutate('orders')}>
+                Tải đơn Sapo
+              </Button>
+            </Tooltip>
+            <Tooltip title="Làm cả hai: đọc sheet và tải đơn Sapo.">
+              <Button size="large" loading={runningMode === 'all'} disabled={fetchBusy && runningMode !== 'all'}
+                onClick={() => fetchM.mutate('all')}>
+                Tải cả hai
+              </Button>
+            </Tooltip>
           </div>
           <div className="muted">
             {dayQ.data?.last_read_at ? (
               <>
-                Đọc sheet lần cuối {vnDateTime(dayQ.data.last_read_at)} · đơn gốc đã tải đến{' '}
-                {vnDateTime(dayQ.data.fetched_until)} · {rows.length} dòng tiền vào
+                Sao kê đọc lúc <strong>{vnDateTime(dayQ.data.last_read_at)}</strong> · đơn bachoavanlieu đã tải đến{' '}
+                <strong>{dayQ.data.fetched_until ? vnDateTime(dayQ.data.fetched_until) : 'chưa tải'}</strong> · {rows.length} dòng tiền vào
               </>
             ) : (
               'Ngày này chưa tải dữ liệu.'
@@ -220,7 +253,7 @@ export default function MainPage() {
         {fetchM.isError && <Alert type="error" showIcon title={(fetchM.error as Error).message} />}
         {jobForThisDay && running && (
           <Alert type="info" showIcon title={`${job.data!.label}…`}
-            description="Đang đọc sheet và tải đơn gốc từ Sapo (khoảng 1 request/giây), có thể mất vài phút." />
+            description={FETCH_HINT[runningMode ?? 'all']} />
         )}
         {jobForThisDay && job.data!.state === 'error' && (
           <Alert type="error" showIcon closable title="Không tải được dữ liệu." description={job.data!.message} />
@@ -290,7 +323,7 @@ export default function MainPage() {
             dataSource={shown}
             pagination={false}
             scroll={{ x: 1180 }}
-            locale={{ emptyText: dayQ.data?.last_read_at ? 'Không có dòng nào.' : 'Bấm "Tải dữ liệu" để lấy sao kê và đơn gốc của ngày.' }}
+            locale={{ emptyText: dayQ.data?.last_read_at ? 'Không có dòng nào.' : 'Bấm "Tải cả hai" để lấy sao kê và đơn gốc của ngày.' }}
             rowSelection={{
               selectedRowKeys: selected,
               onChange: (keys) => setSelected(keys as string[]),

@@ -48,6 +48,8 @@ Lưu ý khi làm giao diện: sửa ở màn chi tiết chỉ cho đơn đó (de
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-10: tách nút "Cập nhật sao kê" / "Tải đơn Sapo" / "Tải cả hai" (#27); stop.bat,
+  restart.bat. 125 test.
 - 2026-12-10: tool 2 (tạo đơn, ghi cột F, chống trùng) + nút Tạo đơn/Chạy thử + lọc cột F.
   120 test.
 - 2026-12-10: backend API + giao diện (danh sách, chi tiết, bảng ánh xạ, đăng nhập); sửa

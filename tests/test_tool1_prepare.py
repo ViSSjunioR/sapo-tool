@@ -161,3 +161,40 @@ def test_unmapped_items_are_listed(session):
 def test_empty_statement_is_an_error(session):
     with pytest.raises(PrepareError, match="Kiểm tra link"):
         run(session, [], FakeSapo([]), "10-12-2026 10:00:00")
+
+
+def test_sheet_only_and_orders_only(session):
+    o1 = order(1, "10-12-2026 08:58:00", 26000, (sline(11),))
+    o2 = order(2, "10-12-2026 10:05:00", 26000, (sline(11),))
+    sapo = FakeSapo([o1, o2])
+    first = lines(("10-12-2026 09:00:00", 26000, "A", "Chưa tạo"))
+    run(session, first, sapo, "10-12-2026 09:30:00")
+    assert len(sapo.windows) == 1
+
+    # Sheet only: a new line, no Sapo call; o2 is not known yet.
+    second = lines(("10-12-2026 10:06:00", 26000, "B", ""), ("10-12-2026 09:00:00", 26000, "A", "Chưa tạo"))
+    s = run_prepare(session, SETTINGS, DAY, "sheet", second, [], sapo, TARGETS,
+                    vn("10-12-2026 10:10:00"), mode="sheet")  # fmt: skip
+    assert len(sapo.windows) == 1 and s.fetch_window is None and s.new_lines == 1
+    assert queue(session)[second[0].key].status == "needs_review"
+    assert "không tải mới" in s.format_vi()
+
+    # Orders only: the stored statement (minus deleted lines) is linked with new orders.
+    stored = repo.current_statement_lines(session, DAY)
+    assert {x.key for x in stored} == {x.key for x in second}
+    s = run_prepare(session, SETTINGS, DAY, "sheet", stored, [], sapo, TARGETS,
+                    vn("10-12-2026 10:20:00"), mode="orders")  # fmt: skip
+    assert len(sapo.windows) == 2 and s.new_lines == 0
+    q = queue(session)
+    assert q[second[0].key].status == "ready" and q[second[0].key].source_order_id == 2
+    assert "không đọc lại sheet" in s.format_vi()
+    # The sheet read time is not moved by an orders-only run.
+    assert repo.get_last_read_at(session, DAY) == vn("10-12-2026 10:10:00")
+
+
+def test_current_statement_lines_drops_deleted(session):
+    a, b = lines(("10-12-2026 09:00:00", 26000, "A", ""), ("10-12-2026 09:10:00", 1000, "B", ""))
+    sapo = FakeSapo([])
+    run(session, [a, b], sapo, "10-12-2026 10:00:00")
+    run(session, [a], sapo, "10-12-2026 11:00:00")  # B deleted from the sheet
+    assert [x.key for x in repo.current_statement_lines(session, DAY)] == [a.key]

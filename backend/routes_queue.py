@@ -121,6 +121,7 @@ def get_day(
 class FetchIn(BaseModel):
     date: date
     sheet_link: str | None = None
+    mode: Literal["all", "sheet", "orders"] = "all"
 
 
 @router.post("/fetch")
@@ -130,8 +131,14 @@ def fetch(
     st: AppState = Depends(state),
     u: User = Depends(current_user),
 ):
+    from sapo_tool.tool1_prepare import MODE_LABELS
+
     link = (body.sheet_link or "").strip() or None
-    if link:
+    if body.mode == "orders":
+        link = None
+        if repo.get_last_read_at(s, body.date) is None:
+            raise HTTPException(400, "Chưa có sao kê ngày này. Bấm \"Cập nhật sao kê\" trước.")
+    elif link:
         try:
             sheet_id_from_link(link)
         except Exception as exc:
@@ -140,10 +147,11 @@ def fetch(
         raise HTTPException(400, "Dán link sheet sao kê của ngày này trước khi tải.")
 
     def run():
-        summary = st.prepare(body.date, link)
+        summary = st.prepare(body.date, link, mode=body.mode)
         return summary.format_vi(), summary.to_dict()
 
-    return st.jobs.start("fetch", f"Tải dữ liệu ngày {body.date:%d-%m-%Y}", u.username, run)
+    label = f"{MODE_LABELS[body.mode]} ngày {body.date:%d-%m-%Y}"
+    return st.jobs.start("fetch", label, u.username, run)
 
 
 @router.get("/job")

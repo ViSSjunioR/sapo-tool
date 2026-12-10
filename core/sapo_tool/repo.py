@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -87,6 +87,23 @@ def statement_lines_for_day(session: Session, day: date) -> list[StatementLine]:
         )
         for r in rows
     ]
+
+
+def current_statement_lines(session: Session, day: date) -> list[StatementLine]:
+    """Lines of `day` that were on the sheet at its last read (not deleted since)."""
+    state = session.get(FetchState, day)
+    lines = statement_lines_for_day(session, day)
+    if state is None or state.last_read_at is None:
+        return lines
+    cutoff = state.last_read_at - timedelta(seconds=1)
+    seen = set(session.scalars(select(StatementLineRow.key).where(
+        StatementLineRow.day == day, StatementLineRow.last_seen_at >= cutoff)))  # fmt: skip
+    return [x for x in lines if x.key in seen]
+
+
+def get_last_read_at(session: Session, day: date) -> datetime | None:
+    state = session.get(FetchState, day)
+    return state.last_read_at if state else None
 
 
 # --- source orders ---------------------------------------------------------

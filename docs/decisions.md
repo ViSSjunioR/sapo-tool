@@ -108,3 +108,11 @@ chưa) → `error`, dừng lượt; lần tạo lại sẽ tìm đơn trên vanl
 ghi chú trước khi gửi. Hết phiên Sapo → dừng, dòng trở lại trạng thái cũ. Ghi sheet lỗi
 không làm mất đơn đã tạo (ghi chú lỗi trên dòng). Ghi mã đơn vào cột G và gửi kèm object
 `variant` là tùy chọn (`tool2.write_order_code`, `tool2.send_variant`), mặc định tắt.
+
+## 27. Tách "Cập nhật sao kê" và "Tải đơn Sapo"
+Đọc sheet nhanh (1 lần gọi Google), còn tải đơn bachoavanlieu chậm (Sapo ~1 request/giây,
+mở trình duyệt nền). Nên tool 1 có 3 chế độ: `sheet` chỉ đọc sheet rồi ghép với đơn gốc đã
+lưu (không gọi Sapo, dùng danh mục vanlieu165 đã lưu dù cũ); `orders` chỉ tải đơn gốc mới
+(và danh mục nếu cũ) rồi ghép với sao kê đã lưu (bỏ dòng đã xóa khỏi sheet ở lần đọc trước,
+không đổi giờ đọc sheet); `all` làm cả hai. Giao diện có 3 nút tương ứng; "Tải đơn Sapo" chỉ
+bấm được khi ngày đó đã đọc sheet.
