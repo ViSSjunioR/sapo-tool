@@ -159,7 +159,8 @@ class NameMapping(Base):
     source_name: Mapped[str | None] = mapped_column(Text)
     target_name: Mapped[str | None] = mapped_column(Text)
     confidence: Mapped[float | None] = mapped_column(Float)
-    # auto (Claude picked) | confirmed (a person) | rejected | no_match (nothing at vanlieu165)
+    # usable: rule (auto rule) | auto (Claude picked) | confirmed (a person)
+    # not usable: hold (Claude unsure) | rejected | no_match (nothing at vanlieu165)
     status: Mapped[str] = mapped_column(String(20))
     by: Mapped[str | None] = mapped_column(String(100))
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -192,12 +193,18 @@ def make_engine(url_or_path: str | Path) -> Engine:
     if "://" not in url:
         Path(url).parent.mkdir(parents=True, exist_ok=True)
         url = f"sqlite:///{url}"
-    engine = create_engine(url)
+    # timeout: wait for the lock instead of failing when the web API and a background
+    # tool run write at the same time.
+    engine = create_engine(url, connect_args={"timeout": 30} if url.startswith("sqlite") else {})
 
     @event.listens_for(engine, "connect")
-    def _fk_on(dbapi_conn, _record):
+    def _pragmas(dbapi_conn, _record):
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
+        if url.startswith("sqlite:///"):
+            # WAL: readers (the UI) are not blocked while a tool run writes.
+            cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA synchronous=NORMAL")
         cur.close()
 
     Base.metadata.create_all(engine)
