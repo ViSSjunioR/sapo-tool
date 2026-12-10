@@ -24,6 +24,7 @@ from .config import Settings
 from .linker import link
 from .models import (
     REASON_LABELS,
+    LinkResult,
     QueueStatus,
     Reason,
     SourceOrder,
@@ -190,12 +191,40 @@ def run_prepare(
     lookup = repo.mapping_lookup(session)
     ex_src, ex_tgt = repo.excluded_ids(session)
 
+    # A source order the sale picked for a line stays with that line (decisions #25),
+    # as long as it is still free.
+    edits = repo.queue_edits(session)
+    pins = {
+        x.key: edits[x.key][0]["source_order_id"]
+        for x in todo
+        if x.key in edits and edits[x.key][0].get("source_order_id") in by_id
+    }
+    pinned_ids = set(pins.values())
+    to_link = [x for x in todo if x.key not in pins]
     # Lines already handled by hand still take part in linking, so their source
     # orders are not handed to another line (decisions #17).
-    for line, lk in zip(todo, link(todo, pool, m.window_before_minutes,
-                                   m.window_after_minutes), strict=True):  # fmt: skip
+    linked = dict(zip(
+        (x.key for x in to_link),
+        link(to_link, [o for o in pool if o.id not in pinned_ids],
+             m.window_before_minutes, m.window_after_minutes),
+        strict=True,
+    ))  # fmt: skip
+
+    for line in todo:
+        if line.key in pins:
+            sid = pins[line.key]
+            cands = edits[line.key][1] or [sid]
+            lk = LinkResult(line.key, sid, tuple(cands if sid in cands else [sid, *cands]), None)
+        else:
+            lk = linked[line.key]
         order = by_id.get(lk.source_order_id) if lk.source_order_id else None
-        draft = evaluate(line, lk, order, lookup, targets, ex_src, ex_tgt)
+        ov = edits.get(line.key, ({}, []))[0]
+        same = order is not None and ov.get("source_order_id") == order.id
+        draft = evaluate(
+            line, lk, order, lookup, targets, ex_src, ex_tgt,
+            repo.int_keys(ov.get("targets")) if same else None,
+            repo.int_keys(ov.get("prices")) if same else None,
+        )  # fmt: skip
         if line.sheet_status in manual_values:
             draft = replace(draft, status=QueueStatus.MANUAL, reasons=())
         repo.save_draft(session, draft, order.code if order else None)

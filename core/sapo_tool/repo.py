@@ -148,6 +148,18 @@ def source_orders_between(session: Session, start: datetime, end: datetime) -> l
     return [_order_from_row(r) for r in rows]
 
 
+def get_source_order(session: Session, order_id: int) -> SourceOrder | None:
+    row = session.get(SourceOrderRow, order_id)
+    return _order_from_row(row) if row is not None else None
+
+
+def get_statement_line(session: Session, key: str) -> StatementLine | None:
+    r = session.get(StatementLineRow, key)
+    if r is None:
+        return None
+    return StatementLine(r.key, r.row, r.time_utc, r.amount, r.description, r.status_in_sheet or "")
+
+
 # --- fetch cursor (decisions #15) ------------------------------------------
 
 
@@ -200,6 +212,21 @@ def locked_source_order_ids(session: Session) -> set[int]:
             )
         )
     )
+
+
+def queue_edits(session: Session) -> dict[str, tuple[dict, list[int]]]:
+    """statement key -> (sale's overrides, candidate ids) for unlocked edited entries."""
+    rows = session.execute(
+        select(
+            QueueOrderRow.statement_key, QueueOrderRow.overrides, QueueOrderRow.candidate_ids
+        ).where(QueueOrderRow.overrides.is_not(None), QueueOrderRow.status.not_in(_LOCKED))
+    ).all()
+    return {k: (ov or {}, list(c or [])) for k, ov, c in rows if ov}
+
+
+def int_keys(d: dict | None) -> dict[int, int]:
+    """JSON object keys are strings; positions are ints."""
+    return {int(k): int(v) for k, v in (d or {}).items()}
 
 
 SaveResult = Literal["inserted", "updated", "locked"]

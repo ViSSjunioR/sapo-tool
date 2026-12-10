@@ -37,7 +37,13 @@ def evaluate(
     catalog: Mapping[int, TargetVariant],
     excluded_source_ids: Collection[int] = (),
     excluded_target_ids: Collection[int] = (),
+    line_targets: Mapping[int, int] | None = None,
+    line_prices: Mapping[int, int] | None = None,
 ) -> Draft:
+    """line_targets / line_prices: per-order edits by position in order.lines; they win
+    over the mapping table and the vanlieu165 retail price (decisions #22, #25)."""
+    line_targets = line_targets or {}
+    line_prices = line_prices or {}
     if link.source_order_id is None or order is None:
         reason = link.reason or Reason.NO_SOURCE
         return Draft(
@@ -54,9 +60,9 @@ def evaluate(
         raise ValueError("order does not match link.source_order_id")
 
     built: list[tuple] = []  # (source line, target or None, issues list)
-    for src in order.lines:
+    for pos, src in enumerate(order.lines):
         issues: list[Reason] = []
-        target_id = lookup(src.variant_id)
+        target_id = line_targets.get(pos, lookup(src.variant_id))
         target = catalog.get(target_id) if target_id is not None else None
         if target is None:
             issues.append(Reason.UNMAPPED)
@@ -64,23 +70,25 @@ def evaluate(
             target is not None and target.id in excluded_target_ids
         ):
             issues.append(Reason.EXCLUDED)
-        built.append((src, target, issues))
+        built.append((pos, src, target, issues))
 
     # Stock is checked per packsize root, in root units: several items (or a bottle and
     # a case of the same product) may draw from the same stock.
     needed: dict[int, Decimal] = defaultdict(Decimal)
     available: dict[int, Decimal] = {}
-    for src, target, _ in built:
+    for _, src, target, _ in built:
         if target is not None:
             needed[target.stock_key] += src.quantity * target.stock_factor
             available[target.stock_key] = target.stock_available
     short = {key for key, qty in needed.items() if qty > available[key]}
 
     draft_lines = []
-    for src, target, issues in built:
+    for pos, src, target, issues in built:
         if target is not None and target.stock_key in short:
             issues.append(Reason.OUT_OF_STOCK)
         price = target.price if target is not None else 0
+        if target is not None and pos in line_prices:
+            price = line_prices[pos]
         draft_lines.append(
             DraftLine(
                 source=src,
