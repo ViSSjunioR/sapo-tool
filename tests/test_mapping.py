@@ -6,6 +6,8 @@ from sapo_tool.mapping import (
     Matcher,
     SourceItem,
     apply_decisions,
+    auto_pick,
+    covers,
     normalize,
     sizes,
     source_items,
@@ -72,3 +74,42 @@ def test_old_db_file_gains_new_columns(tmp_path):
     make_engine(path)
     cols = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(name_mappings)")}
     assert {"source_name", "target_name"} <= cols
+
+
+def _cands(item, *targets):
+    return Matcher(targets).candidates(item)
+
+
+def test_auto_pick_accepts_clear_match_and_prefers_stocked_duplicate():
+    item = SourceItem(1, "Bánh gạo Nhật Ichi gói 180g", "gói", 27000, 5)
+    a = replace(target(10, 26000, name="Bánh gạo Nhật Ichi 180g", available="0"), unit="Gói")
+    b = replace(target(11, 26000, name="Bánh gạo Nhật Ichi 180g", available="9"), unit="Gói")
+    c = replace(target(12, 15000, name="Bánh gạo Nhật Ichi 100g"), unit="Gói")
+    assert auto_pick(item, _cands(item, a, b, c)).variant_id == 11
+
+
+def test_auto_pick_refuses_unclear_cases():
+    def pick(name, unit, price, *ts):
+        item = SourceItem(1, name, unit, price, 1)
+        return auto_pick(item, _cands(item, *ts))
+
+    bao = lambda vid, name, price: replace(target(vid, price, name=name), unit="Bao")
+    # a source word ("xanh") missing from the target name
+    assert pick("Thuốc lá sài gòn xanh", "bao", 18000,
+                bao(1, "Thuốc lá Sài Gòn Silver Demi Slim BC", 18000)) is None  # fmt: skip
+    # flavours that tie
+    vi = lambda vid, flavour: replace(
+        target(vid, 14000, name=f"Nước rau câu {flavour} 95gr cốc"), unit="Vỉ"
+    )
+    assert pick("Thạch rau câu 95g vỉ 5 cốc", "Vỉ 5 cốc", 14000, vi(1, "dưa"), vi(2, "dừa")) is None
+    # unit differs (gói vs kg), price too far
+    kg = replace(target(1, 92000, name="Xúc xích Vealz 500g"), unit="Kg")
+    assert pick("Xúc xích Vealz 500g", "gói", 50000, kg) is None
+    # combo listing
+    combo = replace(target(1, 470000, name="Combo Sữa bột Nutricare Gold 850g và Yến"), unit="Hộp")
+    assert pick("Sữa bột Nutricare Gold hộp 850g", "hộp", 480000, combo) is None
+
+
+def test_covers_ignores_packaging_and_sizes():
+    assert covers("Bột canh I-ốt Hải châu gói 180g", "Bột canh i ốt Hải Châu 180g")
+    assert not covers("Thuốc lá sài gòn xanh", "Thuốc lá Sài Gòn Silver")

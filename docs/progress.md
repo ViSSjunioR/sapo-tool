@@ -3,13 +3,12 @@
 ## Việc tiếp theo
 Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm tay (cột F),
 13 cần xem (12 món chưa ghép, 1 không có đơn gốc); 71 món bachoavanlieu chưa có ánh xạ.
-1. **Giai đoạn 2 – bảng ánh xạ món** (đang làm): `mapping.py` có `worklist` / `apply` /
-   `stats`. Lô 1 (40 món nhiều đơn nhất): ghép 23, bỏ ngỏ 17 (không rõ vị, loại thuốc lá,
-   gói↔kg, không thấy bên 165). Quyết định trong `data/mapping/batch_*.json`.
-   **Quy mô:** 2 ngày (483 đơn chuyển khoản) có 1.362 món khác nhau; chỉ 202 món có ≥3 đơn;
-   157 đơn có ≥6 món → một đơn "sẵn sàng" cần mọi món đã ghép. Phủ hiện tại: 163/2.294
-   dòng, 6/483 đơn. Chờ người dùng chọn cách tăng tốc (tự nhận ứng viên rất chắc?).
-   Sau đó: danh sách loại trừ từ sheet → variant cụ thể.
+1. **Giai đoạn 2 – bảng ánh xạ món** (đang làm): `python -m sapo_tool.mapping
+   auto | worklist | apply | stats`. Hiện có 23 `auto` (Claude, lô 1) + 50 `rule`
+   (decisions #21). 2 ngày (483 đơn chuyển khoản) có 1.362 món khác nhau; 865 món chỉ có
+   1 đơn → phần lớn sẽ do Claude duyệt theo lô (ưu tiên món nhiều đơn) và sale ghép trên
+   màn Bảng ánh xạ. Lô 1 còn 17 món bỏ ngỏ, chờ người dùng trả lời (không rõ vị, thuốc
+   lá, gói↔kg, không thấy bên 165). Sau đó: danh sách loại trừ → variant cụ thể.
 2. Backend `POST /api/fetch` (gọi `tool1_prepare.prepare`) + màn chính theo bản phác đã
    duyệt (link trong `architecture.md`). Mặc định tạm cho các điểm chưa chốt: sửa giá chỉ
    trên đơn đó; Duyệt chỉ khi tổng khớp đúng; hộp xác nhận trước Tạo đơn; dòng mới nhất
@@ -39,6 +38,8 @@ Tool 1 chạy trọn bằng lệnh (88 test). Dry-run 10-12: 109 dòng, 96 làm 
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-10: bảng ánh xạ: matcher + quy tắc tự nhận (#21), lô 1 Claude duyệt; quyết định
+  màn Bảng ánh xạ cho sale (#22).
 - 2026-12-10: bản phác giao diện 2 màn (danh sách sao kê, chi tiết dòng) – người dùng duyệt.
 - 2026-12-10: bước 5–6 tool 1: catalog vanlieu165 (giá bán lẻ, tồn theo variant gốc),
   `tool1_prepare` (CLI + `prepare()` cho backend, `--dry-run`), trạng thái `manual`, lý do

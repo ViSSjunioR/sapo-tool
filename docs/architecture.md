@@ -41,8 +41,9 @@
   reasons (JSON), vanlieu_order_id/code, approved_by, approved_at, created_at, error
 - `queue_lines`: queue_order_id, source_variant_id, source_name, unit, qty, price,
   target_variant_id, target_name, available, issue
-- `name_mappings`: source_variant_id → target_variant_id, confidence, status
-  (`auto` | `confirmed` | `rejected`), by, at
+- `name_mappings`: source_variant_id → target_variant_id, source_name, target_name,
+  status (`rule` | `auto` | `confirmed` | `rejected` | `no_match`), by, at. Tra cứu dùng
+  `rule`, `auto`, `confirmed`.
 - `exclusions`: rule_text (từ sheet), variant_id, store, confirmed
 - `users`: username, password_hash, role (`sale` | `admin`)
 - `audit_log`: who, action, target, payload, at
@@ -56,7 +57,10 @@
 - `PATCH /api/queue/{id}/source` – chọn đơn gốc (khi trùng)
 - `POST /api/queue/{id}/approve` – chạy validator; chỉ nhận khi hợp lệ
 - `POST /api/queue/{id}/skip` – bỏ qua kèm ghi chú
-- `GET /api/catalog/search?q=` – tìm sản phẩm vanlieu165
+- `GET /api/catalog/search?store=source|target&q=` – tìm sản phẩm (danh mục cache)
+- `GET /api/mappings?q=&status=` · `POST /api/mappings` {source_variant_id,
+  target_variant_id} → `confirmed` · `DELETE /api/mappings/{source_variant_id}`
+  (màn Bảng ánh xạ, decisions #22; cần thêm danh mục bachoavanlieu ~28.800 variant)
 - `POST /api/fetch?date=` – nút "Tải dữ liệu": chạy tool 1, trả tóm tắt hoặc lỗi
   tiếng Việt (không đọc được sheet, hết phiên Sapo, không có dòng tiền vào)
 - `POST /api/create` body `{statement_line_ids: [...]}` – chạy tool 2 cho các dòng đã chọn

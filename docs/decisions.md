@@ -60,3 +60,14 @@ Thêm quyết định mới ở cuối, kèm ngày. Không xóa quyết định 
     dán link sheet của ngày trước khi bấm "Tải dữ liệu"; tool nhớ link cuối của mỗi ngày.
 20. **(2026-12-10) Đơn gốc đã trả hàng** (`return_status` ≠ `unreturned`) →
     `needs_review: source_returned`.
+21. **(2026-12-10) Tự nhận ánh xạ khi rất chắc** (bổ sung cho #4): ứng viên đứng đầu được
+    lưu `status = rule` nếu tên gần (token_set ≥ 85), mọi từ nội dung của tên
+    bachoavanlieu có trong tên vanlieu165, cùng dung tích/khối lượng (khi tên có), cùng
+    đơn vị bao bì, giá lệch ≤ 10%, hơn ứng viên khác loại ≥ 8 điểm, không phải hàng
+    combo/KM. Trùng tin đăng → chọn cái còn tồn. Thử trên 40 món Claude đã duyệt: không sai
+    món nào; 53/1.361 món đạt (1 cặp combo bị loại sau kiểm tra tay). Phần còn lại: Claude
+    duyệt theo lô (`auto`) và sale ghép trên màn Bảng ánh xạ (`confirmed`).
+22. **(2026-12-10) Sale ghép món trên màn "Bảng ánh xạ" riêng**: hai cột trái/phải
+    (bachoavanlieu / vanlieu165), tìm kiếm ở cả hai bên, bấm "Ghép" → lưu `confirmed`.
+    Đổi sản phẩm hay giá ở màn chi tiết đơn **chỉ áp dụng cho đơn đó**, không ghi vào bảng
+    ánh xạ (thay cho ý "lưu lựa chọn của sale khi duyệt" đã bàn).

@@ -5,6 +5,7 @@ person or the Claude Code session picks; the pick is stored in `name_mappings`.
 Daily runs only look the table up.
 
 CLI:
+  python -m sapo_tool.mapping auto                                  # apply the safe rule
   python -m sapo_tool.mapping worklist [--limit 80] [--offset 0]   # write + print a batch
   python -m sapo_tool.mapping apply <decisions.json> [--status auto|confirmed] [--by NAME]
   python -m sapo_tool.mapping stats
@@ -69,10 +70,15 @@ def normalize(text: str) -> str:
     return " ".join(words)
 
 
+# Packaging words that mean the same thing in the two stores.
+_UNIT_GROUPS = {"vi": "loc", "hu": "lo", "bich": "tui"}
+
+
 def unit_key(unit: str | None) -> str:
-    """'thùng 48 hộp' -> 'thung'; 'Lốc 4h' -> 'loc'."""
+    """'thùng 48 hộp' -> 'thung'; 'Lốc 4h' -> 'loc'; 'vỉ' -> 'loc'."""
     words = _ascii(unit or "").split()
-    return words[0] if words else ""
+    key = words[0] if words else ""
+    return _UNIT_GROUPS.get(key, key)
 
 
 @dataclass(frozen=True)
@@ -91,11 +97,16 @@ class Candidate:
     unit: str | None
     price: int
     score: float
+    text: float = 0.0  # token_set_ratio of normalized names
+    size_ok: bool | None = None  # None: one side has no size in its name
+    unit_ok: bool | None = None
+    price_ratio: float = 0.0  # cheaper / dearer
+    stock: float = 0.0
 
 
 class Matcher:
     def __init__(self, targets: Iterable):
-        """targets: TargetVariant-like objects (id, name, unit, price)."""
+        """targets: TargetVariant-like objects (id, name, unit, price, stock_available)."""
         self.targets = [t for t in targets if t.price > 0]
         self._norm = [normalize(t.name) for t in self.targets]
         self._sizes = [sizes(t.name) for t in self.targets]
@@ -112,16 +123,94 @@ class Matcher:
         for _, text_score, i in hits:
             t = self.targets[i]
             score = 0.6 * text_score + 0.4 * fuzz.partial_ratio(query, self._norm[i])
+            size_ok = unit_ok = None
             if s_sizes and self._sizes[i]:
-                score += 12 if s_sizes & self._sizes[i] else -15
+                size_ok = bool(s_sizes & self._sizes[i])
+                score += 12 if size_ok else -15
             if s_unit and self._units[i]:
-                score += 8 if s_unit == self._units[i] else -4
+                unit_ok = s_unit == self._units[i]
+                score += 8 if unit_ok else -4
+            ratio = 0.0
             if item.price > 0:
                 ratio = min(item.price, t.price) / max(item.price, t.price)
                 score += 15 if ratio >= 0.9 else 7 if ratio >= 0.75 else -10 if ratio < 0.5 else 0
-            scored.append((score, t))
-        scored.sort(key=lambda x: -x[0])
-        return [Candidate(t.id, t.name, t.unit, t.price, round(s, 1)) for s, t in scored[:k]]
+            scored.append(
+                Candidate(
+                    t.id, t.name, t.unit, t.price, round(score, 1), round(text_score, 1),
+                    size_ok, unit_ok, round(ratio, 3),
+                    float(getattr(t, "stock_available", 0) or 0),
+                )
+            )  # fmt: skip
+        scored.sort(key=lambda c: -c.score)
+        return scored[:k]
+
+
+# Auto-accept rule (decisions #21): only when the best candidate is clearly right.
+AUTO_MIN_TEXT = 85
+AUTO_MIN_PRICE_RATIO = 0.9
+AUTO_MIN_MARGIN = 8
+
+
+# Packaging / filler words ignored when checking that every source word is present.
+_FILLER = {
+    "goi", "chai", "hop", "loc", "thung", "tui", "bich", "lon", "ly", "vi", "hu", "lo",
+    "cay", "bao", "cai", "chiec", "qua", "cuon", "dang", "loai", "va", "vi.", "x",
+}  # fmt: skip
+
+
+def _content_words(name: str) -> set[str]:
+    words = set()
+    for w in normalize(name).split():
+        if w in _FILLER or _SIZE.fullmatch(w) or w.isdigit():
+            continue
+        words.add(w)
+    return words
+
+
+def covers(source_name: str, target_name: str) -> bool:
+    """Every content word of the source name appears in the target name."""
+    target_words = set(normalize(target_name).split())
+    return _content_words(source_name) <= target_words
+
+
+_PROMO = re.compile(r"\b(combo|km|khuyen mai|tang|qua tang|tet km|hang km)\b")
+
+
+def _promo(name: str) -> bool:
+    return bool(_PROMO.search(_ascii(name)))
+
+
+def _same_listing(a: Candidate, b: Candidate) -> bool:
+    """The same product listed twice at vanlieu165 (same name, unit, price)."""
+    return (
+        normalize(a.name) == normalize(b.name)
+        and unit_key(a.unit) == unit_key(b.unit)
+        and a.price == b.price
+    )
+
+
+def auto_pick(item: SourceItem, cands: list[Candidate]) -> Candidate | None:
+    """The candidate to accept without review, or None. Requires: same size (when the
+    source name has one), same packaging unit, price within 10%, names very close, and a
+    clear lead over the next different product. Of duplicate listings, the one with stock."""
+    if not cands:
+        return None
+    best = cands[0]
+    if best.text < AUTO_MIN_TEXT or best.price_ratio < AUTO_MIN_PRICE_RATIO:
+        return None
+    if best.unit_ok is not True:
+        return None
+    if sizes(item.name) and best.size_ok is not True:
+        return None
+    if not covers(item.name, best.name):
+        return None
+    if _promo(best.name) and not _promo(item.name):
+        return None  # a combo / promo listing is a different product
+    dupes = [c for c in cands if _same_listing(c, best)]
+    others = [c for c in cands if not _same_listing(c, best)]
+    if others and best.score - others[0].score < AUTO_MIN_MARGIN:
+        return None
+    return max(dupes, key=lambda c: (c.stock, -c.variant_id))
 
 
 def source_items(orders: Iterable, skip_ids: set[int] = frozenset()) -> list[SourceItem]:
@@ -210,9 +299,10 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--out", type=Path, default=PROJECT_ROOT / "data" / "mapping_worklist.json")
     a = sub.add_parser("apply", help="lưu lựa chọn vào bảng ánh xạ")
     a.add_argument("file", type=Path)
-    a.add_argument("--status", choices=["auto", "confirmed"], default="auto")
+    a.add_argument("--status", choices=["auto", "confirmed", "rule"], default="auto")
     a.add_argument("--by", default="claude")
     sub.add_parser("stats", help="thống kê bảng ánh xạ")
+    sub.add_parser("auto", help="tự nhận các ứng viên rất chắc (decisions #21)")
     args = parser.parse_args(argv)
 
     s = load_settings()
@@ -260,8 +350,19 @@ def main(argv: list[str] | None = None) -> int:
         done = set(session.scalars(select(NameMapping.source_variant_id)))
         orders = [repo._order_from_row(r) for r in session.scalars(select(SourceOrderRow))]
         items = source_items(orders, skip_ids=done)
-        batch_items = items[args.offset : args.offset + args.limit]
         matcher = Matcher(targets.values())
+
+        if args.cmd == "auto":
+            picks = {it: auto_pick(it, matcher.candidates(it)) for it in items}
+            decisions = {str(it.variant_id): p.variant_id for it, p in picks.items() if p}
+            names = {t.id: t.name for t in targets.values()}
+            source_names = {it.variant_id: it.name for it in picks}
+            result = apply_decisions(session, decisions, names, "rule", "rule", source_names)
+            session.commit()
+            print(f"Tự nhận {len(decisions)}/{len(items)} món chưa ghép:", dict(result))
+            return 0
+
+        batch_items = items[args.offset : args.offset + args.limit]
         batch = [(it, matcher.candidates(it)) for it in batch_items]
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(

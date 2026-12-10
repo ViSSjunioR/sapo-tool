@@ -25,6 +25,8 @@ from .models import LOCKED_STATUSES, Draft, SourceLine, SourceOrder, StatementLi
 from .validator import MappingLookup
 
 _LOCKED = [s.value for s in LOCKED_STATUSES]
+# rule: auto-accepted by mapping.auto_pick · auto: picked by Claude · confirmed: by a person
+USABLE_MAPPING_STATUSES = ("rule", "auto", "confirmed")
 
 
 # --- statement lines -------------------------------------------------------
@@ -251,7 +253,7 @@ def mapping_lookup(session: Session) -> MappingLookup:
     table = dict(
         session.execute(
             select(NameMapping.source_variant_id, NameMapping.target_variant_id).where(
-                NameMapping.status.in_(["auto", "confirmed"])
+                NameMapping.status.in_(USABLE_MAPPING_STATUSES)
             )
         ).all()
     )
