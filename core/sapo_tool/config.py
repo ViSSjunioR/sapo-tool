@@ -63,6 +63,7 @@ class Matching(BaseModel):
     transfer_payment_method_ids: list[int]
     fuzzy_candidates: int = 10
     fetch_overlap_minutes: int = 15
+    catalog_max_age_minutes: int = 60
 
 
 class Sapo(BaseModel):

@@ -51,3 +51,12 @@ Thêm quyết định mới ở cuối, kèm ngày. Không xóa quyết định 
     kiến trúc). Chỉ chọn được dòng `ready`/`approved`. Tải lỗi hoặc không có dữ liệu
     (không đọc được sheet, hết phiên Sapo, không có dòng tiền vào) → báo rõ cho người
     dùng, không ghi gì.
+17. **(2026-12-10) Giao diện hiển thị mọi dòng sao kê** kèm thông tin và trạng thái. Dòng
+    có cột F = "Đã tạo"/"Đang tạo" (người làm tay) → trạng thái `manual`, không chọn được,
+    không tạo; vẫn tham gia ghép để đơn gốc của nó không bị gán cho dòng khác.
+18. **(2026-12-10) Cột F là dropdown đúng 3 giá trị**: "Chưa tạo", "Đang tạo", "Đã tạo".
+    Tool 2 chỉ ghi các giá trị này; lỗi / cần xem chỉ hiện trên web.
+19. **(2026-12-10) Mỗi ngày một file sao kê, cập nhật nhiều lần trong ngày.** Người dùng
+    dán link sheet của ngày trước khi bấm "Tải dữ liệu"; tool nhớ link cuối của mỗi ngày.
+20. **(2026-12-10) Đơn gốc đã trả hàng** (`return_status` ≠ `unreturned`) →
+    `needs_review: source_returned`.

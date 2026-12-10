@@ -15,7 +15,7 @@
 |---|---|
 | `sapo_client.py` | Mở Playwright với hồ sơ Chrome; `get_json`, `post_json` trong phiên; phân trang; nhịp ~1 req/s; phát hiện hết phiên (401/redirect login) → dừng |
 | `sheets.py` | gspread + service account: đọc sao kê, ghi cột F/G/H/I, đọc sheet loại trừ |
-| `catalog.py` | Tải variants 2 cửa hàng → `data/catalog_<store>.json` + bảng DB |
+| `catalog.py` | Tải variants vanlieu165 → `data/catalog_<store>.json` (cache, tải lại khi cũ hơn `catalog_max_age_minutes`); giá theo bảng giá bán lẻ; tồn tính theo variant gốc của packsize |
 | `mapping.py` | Chuẩn hóa tên (bỏ dấu, tách quy cách), rapidfuzz lấy ứng viên, tra/ghi bảng ánh xạ; mở rộng danh sách loại trừ |
 | `linker.py` | Ghép dòng sao kê ↔ đơn gốc (quy tắc ở decisions #6) |
 | `validator.py` | Dựng đơn nháp (giá vanlieu165) và đánh giá → `ready` hoặc `needs_review` + lý do |
@@ -32,9 +32,12 @@
 - `source_orders`: id, code, created_on_utc, status, total, transfer_amount, lines_json
   (không lưu thông tin khách). Đơn đã dùng = `source_order_id` của hàng chờ đã khóa
   (`approved`/`creating`/`created`/`error`/`skipped`); tool 1 không ghi đè hàng chờ đã khóa.
-- `fetch_state`: date, fetched_until_utc (mốc tải đơn gốc lần cuối, decisions #15)
+- `fetch_state`: day, fetched_until_utc (mốc tải đơn gốc lần cuối, #15), sheet_id (link
+  cuối của ngày, #19), last_read_at. `statement_lines.last_seen_at` < `last_read_at` → dòng
+  đã biến khỏi sheet.
 - `queue_orders`: id, statement_line_id, source_order_id/code, status
-  (`ready` | `needs_review` | `approved` | `creating` | `created` | `error` | `skipped`),
+  (`ready` | `needs_review` | `manual` | `approved` | `creating` | `created` | `error` |
+  `skipped`),
   reasons (JSON), vanlieu_order_id/code, approved_by, approved_at, created_at, error
 - `queue_lines`: queue_order_id, source_variant_id, source_name, unit, qty, price,
   target_variant_id, target_name, available, issue

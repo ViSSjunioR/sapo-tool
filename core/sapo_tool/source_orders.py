@@ -68,6 +68,7 @@ def parse_order(raw: dict, transfer_method_ids: Collection[int]) -> SourceOrder:
             total=_int_money(raw.get("total")),
             transfer_amount=transfer,
             lines=lines,
+            return_status=str(raw.get("return_status") or "unreturned"),
         )
     except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
         raise BadResponse(f"Đơn gốc sai cấu trúc (id={raw.get('id')}): {exc}") from exc

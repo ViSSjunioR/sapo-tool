@@ -66,16 +66,19 @@ def evaluate(
             issues.append(Reason.EXCLUDED)
         built.append((src, target, issues))
 
-    # Stock is checked per target variant: several source items may map to one.
+    # Stock is checked per packsize root, in root units: several items (or a bottle and
+    # a case of the same product) may draw from the same stock.
     needed: dict[int, Decimal] = defaultdict(Decimal)
+    available: dict[int, Decimal] = {}
     for src, target, _ in built:
         if target is not None:
-            needed[target.id] += src.quantity
-    short = {vid for vid, qty in needed.items() if qty > catalog[vid].available}
+            needed[target.stock_key] += src.quantity * target.stock_factor
+            available[target.stock_key] = target.stock_available
+    short = {key for key, qty in needed.items() if qty > available[key]}
 
     draft_lines = []
     for src, target, issues in built:
-        if target is not None and target.id in short:
+        if target is not None and target.stock_key in short:
             issues.append(Reason.OUT_OF_STOCK)
         price = target.price if target is not None else 0
         draft_lines.append(
@@ -96,6 +99,8 @@ def evaluate(
         reasons.add(Reason.AMOUNT_MISMATCH)
     if not draft_lines:
         reasons.add(Reason.AMOUNT_MISMATCH)
+    if order.return_status not in ("", "unreturned"):
+        reasons.add(Reason.SOURCE_RETURNED)  # decisions #20
 
     return Draft(
         statement_key=line.key,

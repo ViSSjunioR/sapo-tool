@@ -92,3 +92,27 @@ def test_multiple_reasons_sorted():
 def test_order_without_items_needs_review():
     o = order(1, "08-12-2026 09:50:00", 78000, ())
     assert run(o, {}, {}).reasons == (Reason.AMOUNT_MISMATCH,)
+
+
+def test_stock_counts_cases_in_root_units():
+    # 1 case of 24 + 2 bottles, root stock 25 bottles -> short by 1.
+    o = order(1, "08-12-2026 09:50:00", 0, (sline(11, "1"), sline(12, "2")))
+    line = stmt("08-12-2026 10:00:00", 0)
+    cat = {
+        201: target(201, 0, available="25", root=200, factor="24"),
+        200: target(200, 0, available="25"),
+    }
+    d = evaluate(line, LinkResult(line.key, 1, (1,), None), o, {11: 201, 12: 200}.get, cat)
+    assert Reason.OUT_OF_STOCK in d.reasons
+    cat[200] = target(200, 0, available="26")
+    cat[201] = target(201, 0, available="26", root=200, factor="24")
+    d = evaluate(line, LinkResult(line.key, 1, (1,), None), o, {11: 201, 12: 200}.get, cat)
+    assert Reason.OUT_OF_STOCK not in d.reasons
+
+
+def test_returned_source_order_needs_review():
+    from dataclasses import replace
+
+    o = replace(order(1, "08-12-2026 09:50:00", 78000, (sline(11, "3"),)), return_status="partial")
+    d = run(o, {11: 101}, {101: target(101, 26000)})
+    assert d.reasons == (Reason.SOURCE_RETURNED,)

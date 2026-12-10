@@ -50,12 +50,22 @@ def order(
     )
 
 
-def target(vid: int, price: int, available: str = "100", name: str | None = None) -> TargetVariant:
+def target(
+    vid: int,
+    price: int,
+    available: str = "100",
+    name: str | None = None,
+    root: int | None = None,
+    factor: str = "1",
+) -> TargetVariant:
+    """`available` is in root units (the packsize root's stock)."""
     return TargetVariant(
         id=vid,
         product_id=vid * 10,
         name=name or f"VL {vid}",
         unit="Cái",
         price=price,
-        available=Decimal(available),
+        stock_key=root or vid,
+        stock_factor=Decimal(factor),
+        stock_available=Decimal(available),
     )

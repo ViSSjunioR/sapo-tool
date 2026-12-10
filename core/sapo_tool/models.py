@@ -20,6 +20,7 @@ class Reason(StrEnum):
     EXCLUDED = "excluded"
     OUT_OF_STOCK = "out_of_stock"
     AMOUNT_MISMATCH = "amount_mismatch"
+    SOURCE_RETURNED = "source_returned"
 
 
 REASON_LABELS: dict[Reason, str] = {
@@ -29,6 +30,7 @@ REASON_LABELS: dict[Reason, str] = {
     Reason.EXCLUDED: "Có món thuộc danh sách loại trừ",
     Reason.OUT_OF_STOCK: "Có món không đủ tồn",
     Reason.AMOUNT_MISMATCH: "Tổng đơn lệch số tiền sao kê",
+    Reason.SOURCE_RETURNED: "Đơn gốc đã trả hàng",
 }
 
 
@@ -40,6 +42,7 @@ class QueueStatus(StrEnum):
     CREATED = "created"
     ERROR = "error"
     SKIPPED = "skipped"
+    MANUAL = "manual"  # column F already "Đã tạo"/"Đang tạo": handled by a person (#17)
 
 
 # Statuses tool 1 must never overwrite: a person or tool 2 has acted on them.
@@ -61,6 +64,7 @@ class StatementLine:
     time_utc: datetime
     amount: int
     description: str
+    sheet_status: str = ""  # column F as read; not part of the key
 
 
 def _normalize_description(text: str) -> str:
@@ -84,12 +88,13 @@ def statement_key(time_utc: datetime, amount: int, description: str, occurrence:
 
 
 def make_statement_lines(
-    rows: Iterable[tuple[int, datetime, int, str]],
+    rows: Iterable[tuple[int, datetime, int, str] | tuple[int, datetime, int, str, str]],
 ) -> list[StatementLine]:
-    """Build StatementLines from (row, time_utc, amount, description) in sheet order."""
+    """Build StatementLines from (row, time_utc, amount, description[, sheet_status])
+    in sheet order."""
     seen: Counter[tuple] = Counter()
     lines = []
-    for row, time_utc, amount, description in rows:
+    for row, time_utc, amount, description, *rest in rows:
         ident = (ensure_utc(time_utc), amount, _normalize_description(description))
         occurrence = seen[ident]
         seen[ident] += 1
@@ -100,6 +105,7 @@ def make_statement_lines(
                 time_utc=ensure_utc(time_utc),
                 amount=amount,
                 description=description,
+                sheet_status=rest[0] if rest else "",
             )
         )
     return lines
@@ -123,8 +129,9 @@ class SourceOrder:
     created_on_utc: datetime
     status: str
     total: int
-    transfer_amount: int  # sum of transfer prepayments (decisions #12)
+    transfer_amount: int  # sum of active transfer prepayments (decisions #12)
     lines: tuple[SourceLine, ...] = ()
+    return_status: str = "unreturned"
 
 
 @dataclass(frozen=True)
@@ -134,7 +141,10 @@ class TargetVariant:
     name: str
     unit: str | None
     price: int  # vanlieu165 retail price (decisions #13)
-    available: Decimal
+    # Stock is counted in the packsize root's unit: a "Thùng" of 24 uses 24 root units.
+    stock_key: int  # packsize root variant id, or own id
+    stock_factor: Decimal  # root units per one of this variant
+    stock_available: Decimal  # available root units at the target location
 
 
 @dataclass(frozen=True)

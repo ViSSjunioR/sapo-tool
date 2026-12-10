@@ -111,6 +111,7 @@ def test_parse_statement_rows():
     lines, problems = parse_statement_rows(values, DAY, COLS)
     assert [(x.row, x.amount) for x in lines] == [(2, 276000), (8, 1000)]
     assert lines[0].time_utc == vn("08-12-2026 08:15:30")
+    assert lines[0].sheet_status == ""
     assert [p.row for p in problems] == [5, 6]
 
 

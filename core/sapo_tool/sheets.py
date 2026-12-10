@@ -7,6 +7,7 @@ CLI (read-only):
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass
 from datetime import date
@@ -26,6 +27,21 @@ class SheetError(Exception):
 class RowProblem:
     row: int
     message: str
+
+
+_SHEET_LINK = re.compile(r"/spreadsheets/d/([A-Za-z0-9_-]{20,})")
+_SHEET_ID = re.compile(r"^[A-Za-z0-9_-]{20,}$")
+
+
+def sheet_id_from_link(text: str) -> str:
+    """Accept a Google Sheets link or a bare ID."""
+    text = text.strip()
+    m = _SHEET_LINK.search(text)
+    if m:
+        return m.group(1)
+    if _SHEET_ID.match(text):
+        return text
+    raise SheetError("Link sheet sao kê không hợp lệ (cần link docs.google.com/spreadsheets/d/...)")
 
 
 def col_index(letter: str) -> int:
@@ -50,6 +66,7 @@ def parse_statement_rows(
     i_time = col_index(columns.time)
     i_desc = col_index(columns.description)
     i_credit = col_index(columns.credit)
+    i_status = col_index(columns.status)
 
     picked: list[tuple] = []
     problems: list[RowProblem] = []
@@ -74,7 +91,7 @@ def parse_statement_rows(
             continue
         if vn_date_of(t) != day:
             continue
-        picked.append((n, t, amount, _cell(row, i_desc)))
+        picked.append((n, t, amount, _cell(row, i_desc), _cell(row, i_status)))
     return make_statement_lines(picked), problems
 
 
@@ -139,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     st = load_settings().sheets.statement
     try:
         lines, problems = read_statement(
-            args.sheet or st.default_id,
+            sheet_id_from_link(args.sheet) if args.sheet else st.default_id,
             st.tab_gid,
             args.date,
             st.columns,

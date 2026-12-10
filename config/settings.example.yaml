@@ -17,7 +17,8 @@ stores:
 sheets:
   exclusions_id: 14OJjUwwlbTMPKS7HxqlepnxNB05KPiNbKcccEdqml10
   statement:
-    # ID file sao kê truyền qua tham số --sheet nếu mỗi ngày một file
+    # Mỗi ngày một file (decisions #19): link nhập trên giao diện / --sheet.
+    # default_id chỉ dùng khi chưa có link nào cho ngày đó.
     default_id: 1G_ZWGHXYRyoNJCYomOBy06c7XU_Ap2hzTVkSKKpmazA
     tab_gid: 0
     columns:
@@ -30,11 +31,11 @@ sheets:
       target_code: G
       source_code: H
       note: I
+    # Đúng 3 giá trị của dropdown cột F (decisions #18)
     status_values:
+      not_created: Chưa tạo
       creating: Đang tạo
       created: Đã tạo
-      needs_review: Cần xem lại
-      error: Lỗi
 
 matching:
   timezone: Asia/Ho_Chi_Minh
@@ -43,6 +44,7 @@ matching:
   transfer_payment_method_ids: [203194, 3666001, 1813364, 2914874, 3347565, 3347566]
   fuzzy_candidates: 10
   fetch_overlap_minutes: 15      # mỗi lần tải đơn gốc lùi lại so với mốc lần trước
+  catalog_max_age_minutes: 60    # tải lại danh mục vanlieu165 (giá, tồn) nếu cũ hơn
 
 sapo:
   page_limit: 250

@@ -74,6 +74,8 @@ class StatementLineRow(Base):
     description: Mapped[str] = mapped_column(Text)
     status_in_sheet: Mapped[str | None] = mapped_column(String(50))
     first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Set on every read: lines no longer in the sheet keep an older value.
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class SourceOrderRow(Base):
@@ -85,6 +87,7 @@ class SourceOrderRow(Base):
     status: Mapped[str] = mapped_column(String(30))
     total: Mapped[int] = mapped_column(Integer)
     transfer_amount: Mapped[int] = mapped_column(Integer, index=True)
+    return_status: Mapped[str] = mapped_column(String(20), default="unreturned")
     lines_json: Mapped[list] = mapped_column(JSON)
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -93,7 +96,9 @@ class FetchState(Base):
     __tablename__ = "fetch_state"
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)
-    fetched_until_utc: Mapped[datetime] = mapped_column(UTCDateTime)
+    fetched_until_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    sheet_id: Mapped[str | None] = mapped_column(String(100))  # last link used (#19)
+    last_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # last sheet read
 
 
 class QueueOrderRow(Base):

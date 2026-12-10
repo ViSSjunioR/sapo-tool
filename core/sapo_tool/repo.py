@@ -19,6 +19,7 @@ from .db import (
     QueueOrderRow,
     SourceOrderRow,
     StatementLineRow,
+    utcnow,
 )
 from .models import LOCKED_STATUSES, Draft, SourceLine, SourceOrder, StatementLine
 from .validator import MappingLookup
@@ -30,9 +31,14 @@ _LOCKED = [s.value for s in LOCKED_STATUSES]
 
 
 def upsert_statement_lines(
-    session: Session, day: date, sheet_id: str, lines: Iterable[StatementLine]
+    session: Session,
+    day: date,
+    sheet_id: str,
+    lines: Iterable[StatementLine],
+    seen_at: datetime | None = None,
 ) -> int:
-    """Insert new lines; refresh the sheet row of known ones. Returns the count of new lines."""
+    """Insert new lines; refresh row/column F of known ones. Returns the count of new lines."""
+    seen_at = seen_at or utcnow()
     new = 0
     for line in lines:
         row = session.get(StatementLineRow, line.key)
@@ -46,12 +52,17 @@ def upsert_statement_lines(
                     time_utc=line.time_utc,
                     amount=line.amount,
                     description=line.description,
+                    status_in_sheet=line.sheet_status,
+                    first_seen_at=seen_at,
+                    last_seen_at=seen_at,
                 )
             )
             new += 1
         else:
             row.row = line.row
             row.sheet_id = sheet_id
+            row.status_in_sheet = line.sheet_status
+            row.last_seen_at = seen_at
     session.flush()
     return new
 
@@ -64,7 +75,12 @@ def statement_lines_for_day(session: Session, day: date) -> list[StatementLine]:
     )
     return [
         StatementLine(
-            key=r.key, row=r.row, time_utc=r.time_utc, amount=r.amount, description=r.description
+            key=r.key,
+            row=r.row,
+            time_utc=r.time_utc,
+            amount=r.amount,
+            description=r.description,
+            sheet_status=r.status_in_sheet or "",
         )
         for r in rows
     ]
@@ -94,6 +110,7 @@ def upsert_source_orders(session: Session, orders: Iterable[SourceOrder]) -> int
             "status": o.status,
             "total": o.total,
             "transfer_amount": o.transfer_amount,
+            "return_status": o.return_status,
             "lines_json": [_line_to_json(line) for line in o.lines],
         }
         if row is None:
@@ -115,6 +132,7 @@ def _order_from_row(r: SourceOrderRow) -> SourceOrder:
         total=r.total,
         transfer_amount=r.transfer_amount,
         lines=tuple(_line_from_json(d) for d in r.lines_json),
+        return_status=r.return_status,
     )
 
 
@@ -139,8 +157,23 @@ def set_fetched_until(session: Session, day: date, until: datetime) -> None:
     state = session.get(FetchState, day)
     if state is None:
         session.add(FetchState(day=day, fetched_until_utc=until))
-    elif until > state.fetched_until_utc:
+    elif state.fetched_until_utc is None or until > state.fetched_until_utc:
         state.fetched_until_utc = until
+    session.flush()
+
+
+def get_sheet_id(session: Session, day: date) -> str | None:
+    state = session.get(FetchState, day)
+    return state.sheet_id if state else None
+
+
+def set_sheet_read(session: Session, day: date, sheet_id: str, read_at: datetime) -> None:
+    state = session.get(FetchState, day)
+    if state is None:
+        session.add(FetchState(day=day, sheet_id=sheet_id, last_read_at=read_at))
+    else:
+        state.sheet_id = sheet_id
+        state.last_read_at = read_at
     session.flush()
 
 
