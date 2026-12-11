@@ -47,6 +47,8 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-11: hết phiên Sapo → thông báo lỗi có nút **"Đăng nhập Sapo"** (mở Chrome hồ sơ tool
+  trên máy chạy app; trong lúc cửa sổ mở không chạy job Sapo). 156 test.
 - 2026-12-11 (phiên 2): danh sách loại trừ theo tên + đơn vị, sheet master + màn Loại trừ
   (#30); nút Tự động điền theo `config/autofill_rules.yaml` + nút Tạo đơn ở màn chi tiết (#31).
   Sau đó: chọn món theo nhóm giá từ cao xuống, mỗi sản phẩm 1 cái; ghi 70 dòng loại trừ
