@@ -166,7 +166,9 @@ hết `price_step`, **mỗi sản phẩm lấy 1 cái, dùng nhiều sản phẩ
 + B 60k + C 39k + D 51k, không phải 4 × A). Cách chọn (`strategy: bands`, 11-12): chia sản phẩm
 theo **nhóm giá** <50k, 50–100k, 100–200k, 200–300k, 300–400k, ≥400k (`price_bands`); lấy từ nhóm
 cao nhất còn vừa số tiền còn lại, các món sau ở cùng nhóm hoặc thấp hơn, món cuối bù đúng số
-tiền; trong một nhóm ưu tiên tồn nhiều hơn; không dồn cả số tiền vào 1 sản phẩm nếu còn cách
+tiền; trong một nhóm: **sản phẩm ít được thêm vào đơn khác trong 7 ngày trước** (tự điền hoặc
+tự nhập, `variety`/`recent_days`), ngang nhau thì bốc ngẫu nhiên có trọng số theo log(tồn), để
+các đơn không lặp lại cùng sản phẩm (11-12: đơn nào cũng Bia Saigon, Trà xanh…); không dồn cả số tiền vào 1 sản phẩm nếu còn cách
 khác. Không ghép đúng được bằng cách đó → cách dự phòng: ít dòng nhất, mỗi sản phẩm 1 cái
 trước, rồi mới cho nhiều cái một sản phẩm. **Không giới hạn số món/số lượng**. Không có tổ hợp khớp đúng → chọn tổng **gần nhất**; đơn vẫn báo
 "Tổng đơn lệch" nên không duyệt/tạo được cho tới khi sale sửa tay. Món chưa ghép / bị loại

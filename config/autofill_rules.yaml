@@ -21,6 +21,11 @@
 #                            dùng cách "fewest" bên dưới.
 #                            fewest = ít dòng sản phẩm nhất
 #                  price_bands: mốc nhóm giá (đồng): <50k, 50–100k, 100–200k, 200–300k, 300–400k, ≥400k
+#                  variety: true = đổi sản phẩm giữa các đơn: sản phẩm đã được thêm vào đơn khác
+#                            trong recent_days ngày (tự điền hoặc sale tự nhập) xếp sau; ngang nhau
+#                            thì bốc ngẫu nhiên (tồn nhiều hơn → khả năng cao hơn một chút). Bấm
+#                            "Tự động điền" lại sẽ ra bộ khác. false = luôn lấy món tồn nhiều nhất.
+#                  recent_days: số ngày nhìn lại khi đếm sản phẩm đã dùng
 #                  one_each: true = mỗi sản phẩm lấy 1 cái, dùng nhiều sản phẩm khác nhau
 #                            (vd. 200k = A 50k + B 60k + C 39k + D 51k, không phải 4 × A 50k);
 #                            chỉ khi không ghép đúng số tiền được mới cho lấy nhiều cái 1 sản phẩm
@@ -40,6 +45,8 @@ rules:
     enabled: true
     strategy: bands
     price_bands: [50000, 100000, 200000, 300000, 400000]
+    variety: true
+    recent_days: 7
     one_each: true
     price_step: 500
     search_depth: 20

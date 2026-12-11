@@ -18,7 +18,7 @@ DAY = date(2026, 12, 10)
 NOW = vn("10-12-2026 12:00:00")
 RULES = [
     Rule(id="don_goc", type="source_order", name="Theo đơn gốc"),
-    Rule(id="du_tien", type="fill_amount", name="Đủ số tiền"),
+    Rule(id="du_tien", type="fill_amount", name="Đủ số tiền", variety=False),
 ]
 
 
@@ -278,3 +278,38 @@ def test_out_of_stock_item_is_left_out_then_filled(session):
     _, msg = review.autofill(session, row, "s", targets, RULES)
     assert "hết hàng" in msg and row.overrides["dropped"] == [0]
     assert row.status == "ready" and row.total == 30000
+
+
+def test_variety_least_used_first_then_random():
+    import random
+
+    from sapo_tool.autofill import fill_by_bands, product_order
+
+    bands = [50000, 100000]
+    t = {i: target(i, 20000, str(10 * i)) for i in range(1, 6)}  # same price, stock 10..50
+    plain = fill_by_bands(20000, {**t, 9: target(9, 5000)}, bands=bands)
+    # Without variety: most stock first (5), and never one product = whole amount
+    # when another way exists (here: none, so 5 alone).
+    assert [p.target.id for p in plain.picks] == [5]
+    # Products used in other orders recently come last.
+    uses = {5: 3, 4: 2, 3: 1, 2: 1}
+    res = fill_by_bands(20000, t, bands=bands, order=product_order(uses, random.Random(1)))
+    assert [p.target.id for p in res.picks] == [1]
+    # Ties are drawn at random: different seeds give different products.
+    seen = {fill_by_bands(20000, t, bands=bands, order=product_order({}, random.Random(n))).picks[0].target.id
+            for n in range(40)}  # fmt: skip
+    assert len(seen) >= 3
+
+
+def test_autofill_rotates_products_between_orders(session):
+    import random
+
+    rule = Rule(id="du_tien", type="fill_amount", name="Đủ số tiền")  # variety on
+    targets = {i: target(i, 20000, "50") for i in range(301, 306)}
+    rows = prepare(session, [(f"10-12-2026 09:0{i}:00", 20000, f"L{i}") for i in range(5)], [])
+    picked = []
+    for r in rows:
+        review.autofill(session, r, "s", targets, [rule], rng=random.Random(7))
+        session.flush()
+        picked.append(r.lines[0].target_variant_id)
+    assert sorted(picked) == [301, 302, 303, 304, 305]  # each product once before any repeat

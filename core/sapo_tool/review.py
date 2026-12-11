@@ -318,14 +318,37 @@ def set_dropped(session: Session, row: QueueOrderRow, positions: list[int], by: 
     return reevaluate(session, row, targets)
 
 
+def recent_added_uses(session: Session, since: datetime, exclude_row_id: int) -> dict[int, int]:
+    """vanlieu165 product id -> how many other orders got it as an added item (auto-fill
+    or typed in) since `since`; skipped lines are not counted."""
+    from sqlalchemy import func
+
+    rows = session.execute(
+        select(QueueLineRow.target_variant_id, func.count(func.distinct(QueueOrderRow.id)))
+        .join(QueueOrderRow, QueueLineRow.queue_order_id == QueueOrderRow.id)
+        .where(
+            QueueLineRow.source_variant_id == 0,
+            QueueLineRow.target_variant_id.is_not(None),
+            QueueOrderRow.id != exclude_row_id,
+            QueueOrderRow.status != QueueStatus.SKIPPED.value,
+            QueueOrderRow.updated_at >= since,
+        )
+        .group_by(QueueLineRow.target_variant_id)
+    ).all()
+    return {int(t): int(n) for t, n in rows}
+
+
 def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
-             rules: list) -> tuple[Draft, str]:  # fmt: skip
+             rules: list, rng=None) -> tuple[Draft, str]:  # fmt: skip
     """The "Tự động điền" button (decisions #31). Items not mapped / excluded are left
     out first; the other items already on the order are kept;
     while money is missing, the first rule (top to bottom) that can act fills it, then
     the next rules look at what is still missing. Nothing is approved or created: the
     sale checks the result. Returns (draft, message for the sale)."""
-    from .autofill import fill_for_rule
+    import random
+    from datetime import timedelta
+
+    from .autofill import fill_for_rule, product_order
 
     _require_editable(row)
     line = repo.get_statement_line(session, row.statement_key)
@@ -360,9 +383,13 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
             applied.append(rule.name)
         elif rule.type == "fill_amount":
             used, keys = _stock_on(draft)
+            order_key = None
+            if rule.variety:
+                uses = recent_added_uses(session, _now() - timedelta(days=rule.recent_days), row.id)
+                order_key = product_order(uses, rng or random.Random())
             res = fill_for_rule(
                 missing, targets, rule, excluded=excluded_target_ids(session, targets),
-                used=used, avoid_keys=keys,
+                used=used, avoid_keys=keys, order=order_key,
             )  # fmt: skip
             if res is None:
                 notes.append(f"{rule.name}: không tìm được sản phẩm phù hợp")

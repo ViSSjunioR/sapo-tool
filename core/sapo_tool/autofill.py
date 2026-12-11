@@ -15,8 +15,10 @@ lệch" and cannot be approved until a person fixes it.
 
 from __future__ import annotations
 
+import math
+import random
 from collections import defaultdict
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -48,6 +50,11 @@ class Rule(BaseModel):
     # fill_amount, strategy "bands": band limits in VND; the default makes
     # < 50k, 50–100k, 100–200k, 200–300k, 300–400k, ≥ 400k
     price_bands: list[int] = [50000, 100000, 200000, 300000, 400000]
+    # fill_amount: vary the products from order to order: products added to other
+    # orders in the last `recent_days` days come last, ties are drawn at random
+    # (more stock = a bit more likely); False = always the most stock first
+    variety: bool = True
+    recent_days: int = 7
     # fill_amount: one of each product first (many different products); more than one
     # of a product only when that cannot reach the amount exactly
     one_each: bool = True
@@ -85,13 +92,34 @@ def load_rules(path: Path | str | None = None) -> list[Rule]:
     return [r for r in rules if r.enabled]
 
 
+def product_order(
+    uses: Mapping[int, int] | None, rng: random.Random | None
+) -> Callable[[TargetVariant], tuple]:
+    """Sort key for the products of a price band (decisions #31): least used in recent
+    orders first, then a random draw weighted by stock (log scale, so a product with
+    500 in stock is not 100 times likelier than one with 5). Without `rng`: most stock
+    first, as before."""
+    uses = uses or {}
+
+    def key(t: TargetVariant) -> tuple:
+        stock = float(t.stock_available / t.stock_factor) if t.stock_factor > 0 else 0.0
+        if rng is None:
+            return (uses.get(t.id, 0), -stock, t.id)
+        weight = 1.0 + math.log1p(max(stock, 0.0))
+        return (uses.get(t.id, 0), -(rng.random() ** (1.0 / weight)), t.id)
+
+    return key
+
+
 def fill_for_rule(want: int, targets: Mapping[int, TargetVariant], rule: Rule, **kw) -> FillResult | None:
     """fill_amount with the rule's parameters: one of each first, if the rule says so."""
+    order = kw.pop("order", None)
     if rule.strategy == "bands":
-        res = fill_by_bands(want, targets, bands=rule.price_bands, price_step=rule.price_step, **kw)
+        res = fill_by_bands(want, targets, bands=rule.price_bands, price_step=rule.price_step,
+                            order=order, **kw)  # fmt: skip
         if res is not None:
             return res
-    common = dict(price_step=rule.price_step, search_depth=rule.search_depth, **kw)
+    common = dict(price_step=rule.price_step, search_depth=rule.search_depth, order=order, **kw)
     first = fill_amount(want, targets, max_quantity=1, **common) if rule.one_each else None
     if first is not None and first.diff == 0:
         return first
@@ -140,6 +168,7 @@ def fill_amount(
     price_step: int = 500,
     search_depth: int = 20,
     max_quantity: int | None = None,
+    order: Callable[[TargetVariant], tuple] | None = None,
     node_budget: int = 2_000,
 ) -> FillResult | None:
     """Products whose total is `want` (or as near as possible).
@@ -169,7 +198,10 @@ def fill_amount(
     if not groups:
         return None
     for g in groups.values():
-        g.sort(key=lambda tc: (-tc[1], tc[0].id))
+        if order is None:
+            g.sort(key=lambda tc: (-tc[1], tc[0].id))
+        else:
+            g.sort(key=lambda tc: order(tc[0]))
     max_cap = {p: g[0][1] for p, g in groups.items()}
 
     goal = want // price_step  # in units; exact only when want is a multiple
@@ -267,12 +299,14 @@ def fill_by_bands(
     used: Mapping[int, Decimal] | None = None,
     avoid_keys: Collection[int] = (),
     price_step: int = 500,
+    order: Callable[[TargetVariant], tuple] | None = None,
 ) -> FillResult | None:
     """One of each product, from the highest price band down (decisions #31): each
     step takes a product from the highest band that still fits the remaining amount,
     the next steps stay in that band or go lower, and the last product makes the total
     exact. Not the whole amount in a single product when anything else works.
-    Products of a band: most stock first. None when no exact total is found."""
+    Products of a band: by `order` (see product_order), else most stock first. None
+    when no exact total is found."""
     if want <= 0 or want % price_step:
         return None
     used = used or {}
@@ -297,7 +331,7 @@ def fill_by_bands(
     if not reach[len(bands)] >> goal & 1:
         return None
     for g in by_band.values():
-        g.sort(key=lambda tp: (-tp[0].stock_available / tp[0].stock_factor, tp[0].id))
+        g.sort(key=lambda tp: order(tp[0]) if order else (-tp[0].stock_available / tp[0].stock_factor, tp[0].id))
 
     def run(single_ok: bool) -> list[Pick] | None:
         left, top, taken, picks = goal, len(bands), set(avoid_keys), []

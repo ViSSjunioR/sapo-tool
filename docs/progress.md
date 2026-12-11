@@ -1,7 +1,7 @@
 # Tiến độ
 
 ## Đang ở đâu (cuối ngày 11-12-2026, phiên 2)
-App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 158 test, ruff sạch.
+App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 160 test, ruff sạch.
 - **Tool 1**: 3 nút "Cập nhật sao kê" / "Tải đơn Sapo" / "Tải cả hai" (#27); tab **"Tiền mặt"**
   (#28). Đọc lại danh sách loại trừ mỗi lần chạy (#30).
 - **Tool 2**: chạy thật được (đơn thật đầu tiên 11-12). Đọc giá/tồn từng món (#29); đọc lại
@@ -49,6 +49,8 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-11: Tự động điền đổi sản phẩm giữa các đơn (ưu tiên món ít dùng 7 ngày, ngẫu nhiên
+  khi ngang nhau). Mô phỏng 13 dòng ngày 11-12: chỉ còn món bù lẻ 1–2k lặp lại. 160 test.
 - 2026-12-11: Tự động điền không còn từ chối khi đơn có món chưa ghép/loại trừ: bỏ các món
   đó ra khỏi đơn (hiện ở mục "Không đưa vào đơn") rồi điền phần thiếu. Dòng queue lưu vị trí
   món theo đơn gốc. 156 test.
