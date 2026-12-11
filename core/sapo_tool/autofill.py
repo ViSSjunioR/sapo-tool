@@ -42,6 +42,12 @@ class Rule(BaseModel):
     kinds: list[str] = ["transfer"]
     # fill_amount: only prices that are a multiple of this (VND)
     price_step: int = 500
+    # fill_amount: "bands" = one of each product, taken from the highest price band
+    # down (decisions #31); "fewest" = fewest lines
+    strategy: str = "bands"
+    # fill_amount, strategy "bands": band limits in VND; the default makes
+    # < 50k, 50–100k, 100–200k, 200–300k, 300–400k, ≥ 400k
+    price_bands: list[int] = [50000, 100000, 200000, 300000, 400000]
     # fill_amount: one of each product first (many different products); more than one
     # of a product only when that cannot reach the amount exactly
     one_each: bool = True
@@ -69,6 +75,10 @@ def load_rules(path: Path | str | None = None) -> list[Rule]:
             raise RulesError(f"Quy tắc \"{r.id}\": loại \"{r.type}\" chưa có trong code.")
         if r.price_step <= 0 or r.search_depth <= 0:
             raise RulesError(f"Quy tắc \"{r.id}\": price_step và search_depth phải > 0.")
+        if r.strategy not in ("bands", "fewest"):
+            raise RulesError(f"Quy tắc \"{r.id}\": strategy phải là bands hoặc fewest.")
+        if r.price_bands != sorted(set(r.price_bands)) or any(b <= 0 for b in r.price_bands):
+            raise RulesError(f"Quy tắc \"{r.id}\": price_bands phải tăng dần, > 0.")
     ids = [r.id for r in rules]
     if len(ids) != len(set(ids)):
         raise RulesError("File quy tắc có id trùng nhau.")
@@ -77,6 +87,10 @@ def load_rules(path: Path | str | None = None) -> list[Rule]:
 
 def fill_for_rule(want: int, targets: Mapping[int, TargetVariant], rule: Rule, **kw) -> FillResult | None:
     """fill_amount with the rule's parameters: one of each first, if the rule says so."""
+    if rule.strategy == "bands":
+        res = fill_by_bands(want, targets, bands=rule.price_bands, price_step=rule.price_step, **kw)
+        if res is not None:
+            return res
     common = dict(price_step=rule.price_step, search_depth=rule.search_depth, **kw)
     first = fill_amount(want, targets, max_quantity=1, **common) if rule.one_each else None
     if first is not None and first.diff == 0:
@@ -237,3 +251,75 @@ def fill_amount(
             picks.sort(key=lambda pk: -pk.amount)
             return FillResult(want, tuple(picks))
     return None
+
+
+def band_of(price: int, bands: list[int]) -> int:
+    """0 for the cheapest band, len(bands) for the top one."""
+    return sum(1 for b in bands if price >= b)
+
+
+def fill_by_bands(
+    want: int,
+    targets: Mapping[int, TargetVariant],
+    *,
+    bands: list[int],
+    excluded: Collection[int] = (),
+    used: Mapping[int, Decimal] | None = None,
+    avoid_keys: Collection[int] = (),
+    price_step: int = 500,
+) -> FillResult | None:
+    """One of each product, from the highest price band down (decisions #31): each
+    step takes a product from the highest band that still fits the remaining amount,
+    the next steps stay in that band or go lower, and the last product makes the total
+    exact. Not the whole amount in a single product when anything else works.
+    Products of a band: most stock first. None when no exact total is found."""
+    if want <= 0 or want % price_step:
+        return None
+    used = used or {}
+    goal = want // price_step
+    mask = (1 << (goal + 1)) - 1
+    by_band: dict[int, list[tuple[TargetVariant, int]]] = defaultdict(list)
+    for t in targets.values():
+        if t.id in excluded or t.price <= 0 or t.price % price_step or t.stock_key in avoid_keys:
+            continue
+        free = t.stock_available - used.get(t.stock_key, Decimal(0))
+        if t.stock_factor > 0 and free / t.stock_factor >= 1 and t.price // price_step <= goal:
+            by_band[band_of(t.price, bands)].append((t, t.price // price_step))
+    if not by_band:
+        return None
+    # reach[b]: sums of distinct products (each once) from bands <= b.
+    reach: dict[int, int] = {}
+    bits = 1
+    for b in range(len(bands) + 1):
+        for _, p in by_band.get(b, ()):
+            bits |= (bits << p) & mask
+        reach[b] = bits
+    if not reach[len(bands)] >> goal & 1:
+        return None
+    for g in by_band.values():
+        g.sort(key=lambda tp: (-tp[0].stock_available / tp[0].stock_factor, tp[0].id))
+
+    def run(single_ok: bool) -> list[Pick] | None:
+        left, top, taken, picks = goal, len(bands), set(avoid_keys), []
+        while left > 0:
+            found = None
+            for b in range(top, -1, -1):
+                for t, p in by_band.get(b, ()):
+                    if p > left or t.stock_key in taken or (p == left and not picks and not single_ok):
+                        continue
+                    if p == left or reach[b] >> (left - p) & 1:
+                        found = (b, t, p)
+                        break
+                if found:
+                    break
+            if found is None:
+                return None
+            b, t, p = found
+            picks.append(Pick(t, 1))
+            taken.add(t.stock_key)
+            left -= p
+            top = b
+        return picks
+
+    picks = run(False) or run(True)
+    return FillResult(want, tuple(picks)) if picks else None

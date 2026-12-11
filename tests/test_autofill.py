@@ -43,12 +43,35 @@ def test_one_each_prefers_different_products():
     rule = Rule(id="r", type="fill_amount", name="r")
     res = fill_for_rule(200000, t, rule)
     assert res.diff == 0 and amounts(res) == [(1, 1), (2, 1), (3, 1), (4, 1)]
-    # Without one_each, 4 × 50.000 is fewer lines.
-    res = fill_for_rule(200000, t, rule.model_copy(update={"one_each": False}))
+    # Fewest lines without one_each: 4 × 50.000.
+    res = fill_for_rule(200000, t, rule.model_copy(update={"one_each": False, "strategy": "fewest"}))
     assert amounts(res) == [(1, 4)]
     # One of each cannot reach it: more of one product is allowed.
     res = fill_for_rule(300000, {1: target(1, 50000), 2: target(2, 60000)}, rule)
     assert res.diff == 0
+
+
+def test_bands_go_from_high_to_low_and_avoid_a_single_product():
+    from sapo_tool.autofill import band_of, fill_by_bands
+
+    bands = [50000, 100000, 200000, 300000, 400000]
+    assert [band_of(p, bands) for p in (49000, 50000, 199000, 200000, 450000)] == [0, 1, 2, 3, 5]
+    t = {
+        1: target(1, 200000, "5"),   # the whole amount in one product: only as a last resort
+        2: target(2, 150000, "5"),
+        3: target(3, 120000, "9"),   # same band as 2, more stock: taken first
+        4: target(4, 60000, "5"),
+        5: target(5, 30000, "5"),
+        6: target(6, 20000, "5"),
+    }  # fmt: skip
+    res = fill_by_bands(200000, t, bands=bands)
+    assert res.diff == 0 and [p.target.id for p in res.picks] == [3, 4, 6]
+    assert all(p.quantity == 1 for p in res.picks)
+    # Only the single product reaches it: allowed then.
+    res = fill_by_bands(200000, {1: t[1], 5: t[5]}, bands=bands)
+    assert [p.target.id for p in res.picks] == [1]
+    # No exact total: None (the caller falls back to the other search).
+    assert fill_by_bands(210000, {1: t[1], 2: t[2]}, bands=bands) is None
 
 
 def test_stock_limits_quantity_and_needs_two_lines():

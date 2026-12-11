@@ -1,31 +1,28 @@
 # Tiến độ
 
 ## Đang ở đâu (cuối ngày 11-12-2026, phiên 2)
-App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 152 test, ruff sạch.
+App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 154 test, ruff sạch.
 - **Tool 1**: 3 nút "Cập nhật sao kê" / "Tải đơn Sapo" / "Tải cả hai" (#27); tab **"Tiền mặt"**
   (#28). Đọc lại danh sách loại trừ mỗi lần chạy (#30).
 - **Tool 2**: chạy thật được (đơn thật đầu tiên 11-12). Đọc giá/tồn từng món (#29); đọc lại
   danh sách loại trừ trước khi tạo (#30). Chưa đo lại tốc độ trên Sapo thật.
-- **Danh sách loại trừ (#30)**: code xong — tab "Danh sách loại trừ" trong sheet master,
-  khớp theo tên + đơn vị, màn **Loại trừ** (`/loai-tru`) thêm/xóa ghi thẳng sheet.
-  **Chưa chạy với sheet thật**: sheet `exclusions_id` chưa share cho service account (403).
-- **Tự động điền (#31)**: code xong — `config/autofill_rules.yaml` (2 quy tắc: theo đơn gốc,
-  chọn sản phẩm cho đủ tiền), nút ở màn chi tiết, món thêm có nhãn quy tắc, nút **Tạo đơn** ở
-  màn chi tiết. Thử trên bản sao DB: 8/8 dòng tiền mặt ngày 11-12 điền khớp đúng số tiền.
+- **Danh sách loại trừ (#30)**: chạy với sheet thật "Sp Exclude Order" (đã share). Tab mới
+  "Danh sách loại trừ": **70 dòng** Claude dựng từ 3 mô tả ở Sheet1 (sữa ADM 32, nước La Vie
+  22, bánh hộp sắt 16: Challot hộp thiếc, Danisa, Richy HT), người dùng đã duyệt; khớp đủ 70
+  sản phẩm vanlieu165. Sheet1 giữ nguyên. Màn **Loại trừ** (`/loai-tru`) thêm/xóa ghi thẳng sheet.
+- **Tự động điền (#31)**: `config/autofill_rules.yaml` (theo đơn gốc → đủ số tiền theo nhóm
+  giá, mỗi sản phẩm 1 cái, từ nhóm cao xuống). Nút ở màn chi tiết, nhãn quy tắc trên món thêm,
+  nút **Tạo đơn** ở màn chi tiết. Thử trên danh mục thật: khớp đúng số tiền, < 0,1 s.
 - Mapping: 107 auto + 50 rule + 83 hold; **tạm dừng**, người dùng sẽ báo khi cần.
 
 ## Việc tiếp theo
-1. Người dùng share sheet loại trừ (Editor) cho email service account → bấm "Đọc lại từ
-   sheet" / thêm thử 1 sản phẩm trên màn Loại trừ. Sheet hiện ghi chung chung: Claude có thể
-   đọc phần mô tả đó và đề xuất danh sách sản phẩm cụ thể (tên + đơn vị) để người dùng duyệt.
-2. Người dùng thử "Tự động điền" trên vài dòng thật; xem kết quả có hợp lý không. Lưu ý:
-   ưu tiên ít dòng nhất có thể ra số lượng lớn (vd. 107 hộp Milo cho 856.000) và hay dùng món
-   rẻ để bù lẻ (Chén sứ 1.000đ) → đưa món không muốn dùng vào danh sách loại trừ, hoặc bàn
-   thêm tham số (giới hạn số lượng mỗi dòng, giá tối thiểu…).
-3. Quy tắc 2 người dùng nhắc ("ghép theo tên và số tiền") chưa rõ nghĩa → hỏi cụ thể rồi
-   viết thành loại quy tắc mới.
-4. Đo tốc độ tool 2 sau #29; tạo thêm vài đơn thật (cả chuyển khoản lẫn tiền mặt).
-5. Còn thiếu khác: nhật ký `audit_log`, chọn máy chủ luôn bật.
+1. Người dùng thử "Tự động điền" trên dòng thật (restart.bat trước); chỉnh nhóm giá / thêm
+   món không muốn dùng vào loại trừ nếu cần (món rẻ hay bị dùng để bù lẻ: kẹo Sour Belt 2k,
+   Chén sứ 1k, bút bi 4k).
+2. Quy tắc mới từ phía sale: người dùng sẽ gửi sau (ví dụ "ghép theo tên và số tiền" chỉ là ví
+   dụ, bỏ qua).
+3. Đo tốc độ tool 2 sau #29; tạo thêm vài đơn thật (cả chuyển khoản lẫn tiền mặt).
+4. Còn thiếu khác: nhật ký `audit_log`, chọn máy chủ luôn bật.
 
 ## Câu hỏi mở
 - Máy nào làm máy chủ luôn bật?
@@ -52,7 +49,8 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
 ## Nhật ký
 - 2026-12-11 (phiên 2): danh sách loại trừ theo tên + đơn vị, sheet master + màn Loại trừ
   (#30); nút Tự động điền theo `config/autofill_rules.yaml` + nút Tạo đơn ở màn chi tiết (#31).
-  152 test. Sheet loại trừ chưa share cho service account.
+  Sau đó: chọn món theo nhóm giá từ cao xuống, mỗi sản phẩm 1 cái; ghi 70 dòng loại trừ
+  vào sheet thật. 154 test.
 - 2026-12-11: người dùng thêm 2 việc: danh sách loại trừ (chưa có thông tin) và tự động
   chọn sản phẩm theo rule do sale đặt (xem Việc tiếp theo 1–2).
 - 2026-12-11: **đơn thật đầu tiên tạo được** (cần variant đầy đủ + header X-Sapo-LocationId).
