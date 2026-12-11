@@ -12,9 +12,12 @@
 #                  (trong các đơn cùng số tiền), món lấy theo bảng ánh xạ.
 #                  kinds: loại dòng được áp dụng (transfer = sao kê CK, cash = tab Tiền mặt)
 #   fill_amount  – chọn sản phẩm vanlieu165 còn tồn, không thuộc danh sách loại trừ, sao cho
-#                  tổng bằng số tiền còn thiếu. Ưu tiên ít dòng sản phẩm nhất, rồi số lượng ít
-#                  hơn, tồn nhiều hơn. Không có tổ hợp khớp đúng → chọn tổng gần nhất; đơn vẫn
-#                  báo lệch và không duyệt được cho tới khi sale sửa tay.
+#                  tổng bằng số tiền còn thiếu. Ưu tiên ít dòng sản phẩm nhất, rồi tồn nhiều hơn.
+#                  Không có tổ hợp khớp đúng → chọn tổng gần nhất; đơn vẫn báo lệch và không
+#                  duyệt được cho tới khi sale sửa tay.
+#                  one_each: true = mỗi sản phẩm lấy 1 cái, dùng nhiều sản phẩm khác nhau
+#                            (vd. 200k = A 50k + B 60k + C 39k + D 51k, không phải 4 × A 50k);
+#                            chỉ khi không ghép đúng số tiền được mới cho lấy nhiều cái 1 sản phẩm
 #                  price_step: chỉ dùng sản phẩm có giá chia hết cho số này (đồng)
 #                  search_depth: số dòng sản phẩm tối đa khi TÌM (không phải giới hạn của đơn)
 
@@ -29,5 +32,6 @@ rules:
     type: fill_amount
     name: Chọn sản phẩm còn tồn cho đủ số tiền
     enabled: true
+    one_each: true
     price_step: 500
-    search_depth: 12
+    search_depth: 20

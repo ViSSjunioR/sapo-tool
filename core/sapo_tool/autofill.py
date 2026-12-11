@@ -6,9 +6,11 @@ Claude to write it. Applying the rules is in review.autofill; this module holds 
 rule list and the search of the default rule.
 
 Default rule `fill_amount`: pick vanlieu165 products in stock, not excluded, so that
-their total equals the missing amount. Preference: fewest lines, then (greedily)
-fewer units and more stock. No exact combination → the nearest total; the order then
-still shows "Tổng đơn lệch" and cannot be approved until a person fixes it.
+their total equals the missing amount. With `one_each` (default) every product is taken
+once, so the order holds several different products; more of one product only when
+one-of-each cannot reach the amount exactly. Then: fewest lines, then (greedily) more
+stock. No exact combination → the nearest total; the order then still shows "Tổng đơn
+lệch" and cannot be approved until a person fixes it.
 """
 
 from __future__ import annotations
@@ -40,8 +42,11 @@ class Rule(BaseModel):
     kinds: list[str] = ["transfer"]
     # fill_amount: only prices that are a multiple of this (VND)
     price_step: int = 500
+    # fill_amount: one of each product first (many different products); more than one
+    # of a product only when that cannot reach the amount exactly
+    one_each: bool = True
     # fill_amount: how many lines the search tries at most (not a limit on the order)
-    search_depth: int = 12
+    search_depth: int = 20
 
 
 class RulesError(Exception):
@@ -68,6 +73,20 @@ def load_rules(path: Path | str | None = None) -> list[Rule]:
     if len(ids) != len(set(ids)):
         raise RulesError("File quy tắc có id trùng nhau.")
     return [r for r in rules if r.enabled]
+
+
+def fill_for_rule(want: int, targets: Mapping[int, TargetVariant], rule: Rule, **kw) -> FillResult | None:
+    """fill_amount with the rule's parameters: one of each first, if the rule says so."""
+    common = dict(price_step=rule.price_step, search_depth=rule.search_depth, **kw)
+    first = fill_amount(want, targets, max_quantity=1, **common) if rule.one_each else None
+    if first is not None and first.diff == 0:
+        return first
+    other = fill_amount(want, targets, **common)
+    if first is None:
+        return other
+    if other is None or abs(first.diff) <= abs(other.diff):
+        return first
+    return other
 
 
 # --- fill_amount -----------------------------------------------------------------
@@ -105,13 +124,15 @@ def fill_amount(
     used: Mapping[int, Decimal] | None = None,
     avoid_keys: Collection[int] = (),
     price_step: int = 500,
-    search_depth: int = 12,
+    search_depth: int = 20,
+    max_quantity: int | None = None,
     node_budget: int = 2_000,
 ) -> FillResult | None:
     """Products whose total is `want` (or as near as possible).
 
     used: root units of stock already taken per stock key (items already on the order).
     avoid_keys: stock keys not to pick again (products already on the order).
+    max_quantity: at most this many of one product (1 = one of each).
     Each pick is a different product (stock key), with a whole quantity within stock.
     Returns None when nothing can be picked at all.
     """
@@ -127,6 +148,8 @@ def fill_amount(
             continue
         free = t.stock_available - used.get(t.stock_key, Decimal(0))
         cap = int(free / t.stock_factor) if t.stock_factor > 0 else 0
+        if max_quantity is not None:
+            cap = min(cap, max_quantity)
         if cap >= 1:
             groups[t.price // price_step].append((t, cap))
     if not groups:

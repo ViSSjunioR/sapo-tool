@@ -36,6 +36,21 @@ def test_one_line_beats_two():
     assert amounts(res) == [(1, 2)]  # 2 × 50.000, fewer units than 5 × 20.000
 
 
+def test_one_each_prefers_different_products():
+    from sapo_tool.autofill import fill_for_rule
+
+    t = {1: target(1, 50000), 2: target(2, 60000), 3: target(3, 39000), 4: target(4, 51000)}
+    rule = Rule(id="r", type="fill_amount", name="r")
+    res = fill_for_rule(200000, t, rule)
+    assert res.diff == 0 and amounts(res) == [(1, 1), (2, 1), (3, 1), (4, 1)]
+    # Without one_each, 4 × 50.000 is fewer lines.
+    res = fill_for_rule(200000, t, rule.model_copy(update={"one_each": False}))
+    assert amounts(res) == [(1, 4)]
+    # One of each cannot reach it: more of one product is allowed.
+    res = fill_for_rule(300000, {1: target(1, 50000), 2: target(2, 60000)}, rule)
+    assert res.diff == 0
+
+
 def test_stock_limits_quantity_and_needs_two_lines():
     t = {1: target(1, 50000, "1"), 2: target(2, 20000, "2"), 3: target(3, 10000, "0")}
     res = fill_amount(90000, t)
@@ -165,8 +180,9 @@ def test_keeps_typed_items_and_fills_rest(session):
     review.autofill(session, row, "s", TARGETS, RULES)
     items = row.overrides["manual"]
     assert items[0] == {"target_id": 201, "quantity": "1", "price": None}
-    assert row.total == 55000 and len(items) == 2
-    assert all(it["target_id"] != 201 for it in items[1:])  # not the same product again
+    assert row.total == 55000
+    # 5.000 left: one each of 4.000 + 1.000, not five of 1.000; not 201 again
+    assert sorted((it["target_id"], it["quantity"]) for it in items[1:]) == [(202, "1"), (203, "1")]
 
 
 def test_refuses_unmapped_or_excluded_items(session):

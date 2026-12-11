@@ -162,7 +162,9 @@ xét tiếp phần còn thiếu với các quy tắc sau. Món thêm vào đơn 
 `overrides.extra` (giữ qua các lần tải lại, xóa/sửa được); đơn không có đơn gốc thành "tự nhập
 món" (bấm "Bỏ tự nhập" để quay lại). Mỗi món ghi quy tắc đã thêm nó. Quy tắc mặc định
 `fill_amount`: sản phẩm vanlieu165 còn tồn (trừ phần đơn đã dùng), không bị loại trừ, giá chia
-hết `price_step`, mỗi sản phẩm một dòng, **ưu tiên ít dòng nhất** rồi tồn nhiều hơn, **không
+hết `price_step`, mỗi sản phẩm một dòng; **mỗi sản phẩm lấy 1 cái, dùng nhiều sản phẩm khác
+nhau** (`one_each`; vd. 200k = A 50k + B 60k + C 39k + D 51k, không phải 4 × A), chỉ khi không
+ghép đúng được mới cho lấy nhiều cái một sản phẩm; sau đó ít dòng nhất, tồn nhiều hơn; **không
 giới hạn số món/số lượng**. Không có tổ hợp khớp đúng → chọn tổng **gần nhất**; đơn vẫn báo
 "Tổng đơn lệch" nên không duyệt/tạo được cho tới khi sale sửa tay. Có món chưa ghép / bị loại
 trừ thì không điền (sửa trước). Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và

@@ -267,7 +267,7 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
     while money is missing, the first rule (top to bottom) that can act fills it, then
     the next rules look at what is still missing. Nothing is approved or created: the
     sale checks the result. Returns (draft, message for the sale)."""
-    from .autofill import fill_amount
+    from .autofill import fill_for_rule
 
     _require_editable(row)
     line = repo.get_statement_line(session, row.statement_key)
@@ -299,9 +299,9 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
             applied.append(rule.name)
         elif rule.type == "fill_amount":
             used, keys = _stock_on(draft)
-            res = fill_amount(
-                missing, targets, excluded=excluded_target_ids(session, targets), used=used,
-                avoid_keys=keys, price_step=rule.price_step, search_depth=rule.search_depth,
+            res = fill_for_rule(
+                missing, targets, rule, excluded=excluded_target_ids(session, targets),
+                used=used, avoid_keys=keys,
             )  # fmt: skip
             if res is None:
                 notes.append(f"{rule.name}: không tìm được sản phẩm phù hợp")
