@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { api, type Me } from './api'
 import DetailPage from './pages/DetailPage'
+import ExclusionsPage from './pages/ExclusionsPage'
 import LoginPage from './pages/LoginPage'
 import MainPage from './pages/MainPage'
 import MappingPage from './pages/MappingPage'
@@ -37,6 +38,7 @@ export default function App() {
         <nav>
           <NavLink to="/" end>Danh sách sao kê</NavLink>
           <NavLink to="/anh-xa">Bảng ánh xạ</NavLink>
+          <NavLink to="/loai-tru">Loại trừ</NavLink>
           <span className="muted">{me.data.username}</span>
           <Button size="small" onClick={logout}>Đăng xuất</Button>
         </nav>
@@ -45,6 +47,7 @@ export default function App() {
         <Route path="/" element={<MainPage />} />
         <Route path="/dong/:id" element={<DetailPage />} />
         <Route path="/anh-xa" element={<MappingPage />} />
+        <Route path="/loai-tru" element={<ExclusionsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

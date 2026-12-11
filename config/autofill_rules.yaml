@@ -1,0 +1,33 @@
+# Quy tắc cho nút "Tự động điền" ở màn chi tiết đơn (decisions #31).
+#
+# Cách chạy: các món đang có trên đơn luôn được giữ. Còn thiếu tiền thì xét các quy tắc
+# từ trên xuống, dùng quy tắc ĐẦU TIÊN làm được việc, rồi xét tiếp phần còn thiếu với
+# các quy tắc bên dưới. Tool chỉ điền, không tự duyệt/tạo đơn: sale xem lại rồi bấm.
+#
+# Sửa được ở đây: thứ tự, bật/tắt (enabled), tên hiển thị, tham số.
+# Muốn thêm LOẠI quy tắc mới (type mới): nhờ Claude phân tích và viết thêm code + test.
+#
+# Các loại có sẵn:
+#   source_order – dòng chưa có món: chọn đơn gốc bachoavanlieu gần giờ nhất còn trống
+#                  (trong các đơn cùng số tiền), món lấy theo bảng ánh xạ.
+#                  kinds: loại dòng được áp dụng (transfer = sao kê CK, cash = tab Tiền mặt)
+#   fill_amount  – chọn sản phẩm vanlieu165 còn tồn, không thuộc danh sách loại trừ, sao cho
+#                  tổng bằng số tiền còn thiếu. Ưu tiên ít dòng sản phẩm nhất, rồi số lượng ít
+#                  hơn, tồn nhiều hơn. Không có tổ hợp khớp đúng → chọn tổng gần nhất; đơn vẫn
+#                  báo lệch và không duyệt được cho tới khi sale sửa tay.
+#                  price_step: chỉ dùng sản phẩm có giá chia hết cho số này (đồng)
+#                  search_depth: số dòng sản phẩm tối đa khi TÌM (không phải giới hạn của đơn)
+
+rules:
+  - id: don_goc
+    type: source_order
+    name: Lấy món theo đơn gốc bachoavanlieu
+    enabled: true
+    kinds: [transfer]
+
+  - id: du_so_tien
+    type: fill_amount
+    name: Chọn sản phẩm còn tồn cho đủ số tiền
+    enabled: true
+    price_step: 500
+    search_depth: 12

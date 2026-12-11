@@ -122,7 +122,8 @@ class QueueOrderRow(Base):
     error: Mapped[str | None] = mapped_column(Text)
     # Sale's edits for this order only (decisions #22, #25), kept across tool 1 reruns:
     # {"source_order_id": int, "targets": {"<position>": variant id}, "prices": {...},
-    #  "manual": [{"target_id", "quantity", "price"}] (items typed in, no source order),
+    #  "manual": [{"target_id", "quantity", "price", "rule"?}] (items typed in, no source
+    #  order), "extra": [same] (items added after the source order's, e.g. by auto-fill),
     #  "payment_method_id": int}
     overrides: Mapped[dict | None] = mapped_column(JSON)
     edited_by: Mapped[str | None] = mapped_column(String(100))
@@ -194,14 +195,31 @@ class MappingHistory(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
-class Exclusion(Base):
-    __tablename__ = "exclusions"
+class ExcludedProduct(Base):
+    """Local copy of the exclusions sheet (decisions #30): vanlieu165 products, told
+    apart by name + unit, that never go into a created order. The sheet is the source
+    of truth; this table is replaced on every read of it."""
+
+    __tablename__ = "excluded_products"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    rule_text: Mapped[str] = mapped_column(Text)
-    store: Mapped[str] = mapped_column(String(50))  # source | target
-    variant_id: Mapped[int] = mapped_column(Integer)
-    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    sheet_row: Mapped[int] = mapped_column(Integer)
+    key: Mapped[str] = mapped_column(Text, index=True)  # normalized "name|unit"
+    name: Mapped[str] = mapped_column(Text)
+    unit: Mapped[str | None] = mapped_column(String(50))
+    sku: Mapped[str | None] = mapped_column(String(100))
+    reason: Mapped[str | None] = mapped_column(Text)
+    added_by: Mapped[str | None] = mapped_column(String(100))
+    added_on: Mapped[str | None] = mapped_column(String(30))  # as written in the sheet
+
+
+class AppMeta(Base):
+    """Small key/value facts, e.g. when the exclusions sheet was last read."""
+
+    __tablename__ = "app_meta"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[dict | None] = mapped_column(JSON)
 
 
 class User(Base):

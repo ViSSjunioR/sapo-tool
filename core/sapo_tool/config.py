@@ -77,6 +77,9 @@ class StatementSheet(BaseModel):
 
 class Sheets(BaseModel):
     exclusions_id: str
+    # Tab with one row per excluded vanlieu165 product (decisions #30); created by the
+    # tool on the first add. Other tabs of that file are left alone.
+    exclusions_tab: str = "Danh sách loại trừ"
     statement: StatementSheet
 
 

@@ -11,7 +11,7 @@ from sapo_tool.db import NameMapping, User, make_engine, make_session_factory
 from sapo_tool.models import make_statement_lines
 from sapo_tool.tool1_prepare import PrepareError, run_prepare
 
-from factories import order, sline, vn
+from factories import FakeExclusionSheet, order, sline, vn
 
 SETTINGS = load_settings(PROJECT_ROOT / "config" / "settings.example.yaml")
 DAY = date(2026, 12, 10)
@@ -79,11 +79,14 @@ def client(tmp_path):
         created.append((keys, by, dry_run))
         return CreateSummary(dry_run=dry_run)
 
+    sheet = FakeExclusionSheet()
     app = create_app(
         db_path=db_path, data_dir=tmp_path, settings=SETTINGS, prepare=fake_prepare,
         refresh_catalog=lambda which: 3, frontend_dir=None, create=fake_create,
+        exclusion_sheet=lambda: sheet,
     )  # fmt: skip
     with TestClient(app) as c:
+        c.sheet = sheet
         yield c
 
 
@@ -236,3 +239,51 @@ def test_payment_and_manual_items(client):
     assert d["payment_method_name"] == "Tiền mặt"  # kept
     d = client.put(f"{url}/manual", json={"items": None}).json()
     assert not d["manual"] and d["source_order_id"] is not None
+
+
+def _queue_id(c, amount):
+    rows = c.get("/api/day", params={"date": "2026-12-10"}).json()["rows"]
+    return next(r["queue_id"] for r in rows if r["amount"] == amount)
+
+
+def test_exclusions_screen_add_list_remove(client):
+    login(client)
+    run_fetch(client)
+    assert client.get("/api/exclusions").json()["items"] == []
+    r = client.post("/api/exclusions", json={"target_id": 101, "reason": "hàng tặng"})
+    assert r.status_code == 200, r.text
+    items = r.json()["items"]
+    assert [(i["name"], i["unit"], i["added_by"]) for i in items] == [
+        ("Mì Hảo Hảo tôm chua cay", "Gói", "sale01")
+    ]
+    assert items[0]["matches"][0]["id"] == 101
+    assert client.sheet.rows[1][2:5] == ["Mì Hảo Hảo tôm chua cay", "Gói", "hàng tặng"]
+    # The open line using that product is judged again at once.
+    d = client.get(f"/api/queue/{_queue_id(client, 25000)}").json()
+    assert "excluded" in [x["code"] for x in d["reasons"]]
+    assert client.post("/api/exclusions", json={"target_id": 101}).status_code == 409
+
+    r = client.delete(f"/api/exclusions/{items[0]['id']}")
+    assert r.status_code == 200 and r.json()["items"] == []
+    assert client.sheet.rows == [client.sheet.rows[0]]
+    d = client.get(f"/api/queue/{_queue_id(client, 25000)}").json()
+    assert "excluded" not in [x["code"] for x in d["reasons"]]
+
+    client.sheet.rows.append(["", "", "Bánh gạo One One 150g", "Gói"])  # typed in the sheet
+    assert len(client.post("/api/exclusions/sync").json()["items"]) == 1
+
+
+def test_autofill_button_and_extra_items(client):
+    login(client)
+    run_fetch(client)
+    qid = _queue_id(client, 25000)  # order maps to 26.000: total is over the amount
+    r = client.post(f"/api/queue/{qid}/autofill")
+    assert r.status_code == 200, r.text
+    assert "lớn hơn số tiền" in r.json()["autofill_message"]
+
+    qid = _queue_id(client, 30000)  # item not mapped
+    assert client.post(f"/api/queue/{qid}/autofill").status_code == 409
+    client.put(f"/api/queue/{qid}/manual", json={"items": []})
+    d = client.post(f"/api/queue/{qid}/autofill").json()
+    assert d["total"] == 30000 and d["status"] == "ready"
+    assert d["lines"][0]["kind"] == "manual" and d["lines"][0]["rule"]

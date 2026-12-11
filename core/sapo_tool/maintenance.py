@@ -2,7 +2,7 @@
 
 - Day data (statement lines, source orders, queue, fetch state, runs) is kept for the
   last `storage.keep_days` VN days, then deleted.
-- name_mappings, mapping_history and exclusions are never deleted.
+- name_mappings, mapping_history and excluded_products are never deleted.
 - One copy of the whole DB per day goes to data/backups/ (last `storage.backups_keep`).
 - Mappings can be exported to / imported from a JSON file to keep a copy elsewhere.
 

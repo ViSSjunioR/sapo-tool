@@ -4,7 +4,8 @@ from decimal import Decimal
 import pytest
 
 from sapo_tool import repo
-from sapo_tool.db import Exclusion, NameMapping, QueueOrderRow, make_engine, make_session_factory
+from sapo_tool.db import NameMapping, QueueOrderRow, make_engine, make_session_factory
+from sapo_tool.exclusions import excluded_target_ids
 from sapo_tool.linker import link
 from sapo_tool.models import QueueStatus
 from sapo_tool.validator import evaluate
@@ -32,7 +33,7 @@ def prepare(session, lines, orders, catalog):
                                                    vn("09-12-2026 00:10:00")) if o.id not in used]
     by_id = {o.id: o for o in pool}
     lookup = repo.mapping_lookup(session)
-    ex_src, ex_tgt = repo.excluded_ids(session)
+    ex_src, ex_tgt = (), excluded_target_ids(session, catalog)
     results = []
     for line, lk in zip(day_lines, link(day_lines, pool), strict=True):
         o = by_id.get(lk.source_order_id)
@@ -109,17 +110,14 @@ def test_locked_entries_are_untouched_and_their_order_not_reused(session):
     assert q[b.key].source_order_id is None
 
 
-def test_rejected_mapping_and_confirmed_exclusion(session):
+def test_rejected_mapping_is_not_used(session):
     session.add_all(
         [
             NameMapping(source_variant_id=11, target_variant_id=101, status="rejected"),
             NameMapping(source_variant_id=12, target_variant_id=102, status="auto"),
-            Exclusion(rule_text="x", store="target", variant_id=102, confirmed=True),
-            Exclusion(rule_text="y", store="source", variant_id=13, confirmed=False),
         ]
     )
     session.flush()
     lookup = repo.mapping_lookup(session)
     assert lookup(11) is None
     assert lookup(12) == 102
-    assert repo.excluded_ids(session) == (set(), {102})

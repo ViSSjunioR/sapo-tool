@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from . import repo
 from .db import QueueLineRow, QueueOrderRow
+from .exclusions import excluded_target_ids
 from .models import (
     LOCKED_STATUSES,
     REASON_LABELS,
@@ -74,10 +75,10 @@ def draft_for(session: Session, row: QueueOrderRow, targets: Targets):
         old = Reason(row.reasons[0]) if row.reasons else Reason.NO_SOURCE
         reason = old if old in (Reason.NO_SOURCE, Reason.MULTIPLE_SOURCES) else Reason.NO_SOURCE
         lk = LinkResult(line.key, None, cands, reason)
-    ex_src, ex_tgt = repo.excluded_ids(session)
     draft = evaluate_entry(
-        line, lk, order, ov, repo.mapping_lookup(session), targets, ex_src, ex_tgt
-    )
+        line, lk, order, ov, repo.mapping_lookup(session), targets, (),
+        excluded_target_ids(session, targets),
+    )  # fmt: skip
     return draft, order
 
 
@@ -131,6 +132,12 @@ def set_manual(session: Session, row: QueueOrderRow, items: list[dict] | None, b
     before = ov.get("before_manual") or {
         "pinned": ov.get("source_order_id"), "auto": row.source_order_id,
     }  # fmt: skip
+    clean = _clean_items(items, targets)
+    _set_overrides(row, {"manual": clean, "before_manual": before}, by)
+    return reevaluate(session, row, targets)
+
+
+def _clean_items(items: list[dict], targets: Targets) -> list[dict]:
     clean = []
     for it in items:
         tid = it.get("target_id")
@@ -145,8 +152,32 @@ def set_manual(session: Session, row: QueueOrderRow, items: list[dict] | None, b
         price = it.get("price")
         if price is not None and (not isinstance(price, int) or isinstance(price, bool) or price <= 0):
             raise ReviewError("Giá phải là số nguyên dương (đồng).")
-        clean.append({"target_id": tid, "quantity": str(qty.normalize()), "price": price})
-    _set_overrides(row, {"manual": clean, "before_manual": before}, by)
+        item = {"target_id": tid, "quantity": str(qty.normalize()), "price": price}
+        if isinstance(it.get("rule"), str) and it["rule"]:
+            item["rule"] = it["rule"]  # which auto-fill rule added it (#31)
+        clean.append(item)
+    return clean
+
+
+def set_extra(session: Session, row: QueueOrderRow, items: list[dict], by: str,
+              targets: Targets) -> Draft:  # fmt: skip
+    """Items added after the source order's own (decisions #31). The source order is
+    pinned, like any item edit, so a tool 1 rerun keeps them together."""
+    _require_editable(row)
+    ov = dict(row.overrides or {})
+    if ov.get("manual") is not None:
+        raise ReviewError("Đơn đang tự nhập món: sửa trong danh sách món tự nhập.")
+    if row.source_order_id is None:
+        raise ReviewError("Chưa có đơn gốc: dùng tự nhập món.")
+    if ov.get("source_order_id") != row.source_order_id:
+        ov = {"source_order_id": row.source_order_id}
+    ov.pop("payment_method_id", None)  # kept by _set_overrides
+    clean = _clean_items(items, targets)
+    if clean:
+        ov["extra"] = clean
+    else:
+        ov.pop("extra", None)
+    _set_overrides(row, ov, by)
     return reevaluate(session, row, targets)
 
 
@@ -204,6 +235,105 @@ def set_line(
     ov["targets"], ov["prices"] = tmap, pmap
     _set_overrides(row, ov, by)
     return reevaluate(session, row, targets)
+
+
+def _free_candidate(session: Session, row: QueueOrderRow) -> int | None:
+    """Nearest linker candidate not used by any other line."""
+    cands = list(row.candidate_ids or ())
+    if not cands:
+        return None
+    taken = repo.locked_source_order_ids(session) | set(
+        session.scalars(
+            select(QueueOrderRow.source_order_id).where(
+                QueueOrderRow.id != row.id, QueueOrderRow.source_order_id.in_(cands)
+            )
+        )
+    )
+    return next((c for c in cands if c not in taken and repo.get_source_order(session, c)), None)
+
+
+def _stock_on(draft: Draft) -> tuple[dict[int, Decimal], set[int]]:
+    used: dict[int, Decimal] = {}
+    for dl in draft.lines:
+        if dl.target is not None:
+            k = dl.target.stock_key
+            used[k] = used.get(k, Decimal(0)) + dl.quantity * dl.target.stock_factor
+    return used, set(used)
+
+
+def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
+             rules: list) -> tuple[Draft, str]:  # fmt: skip
+    """The "Tự động điền" button (decisions #31). Items already on the order are kept;
+    while money is missing, the first rule (top to bottom) that can act fills it, then
+    the next rules look at what is still missing. Nothing is approved or created: the
+    sale checks the result. Returns (draft, message for the sale)."""
+    from .autofill import fill_amount
+
+    _require_editable(row)
+    line = repo.get_statement_line(session, row.statement_key)
+    if line is None:
+        raise ReviewError("Không tìm thấy dòng sao kê.")
+    draft, _ = draft_for(session, row, targets)
+    bad = [dl for dl in draft.lines if {Reason.UNMAPPED, Reason.EXCLUDED} & set(dl.issues)]
+    if bad:
+        names = ", ".join(dl.source.variant_name or dl.source.product_name for dl in bad[:3])
+        raise ReviewError(
+            f"Có món chưa ghép hoặc thuộc danh sách loại trừ ({names}). "
+            "Sửa hoặc xóa các món đó trước khi tự động điền."
+        )
+
+    applied: list[str] = []
+    notes: list[str] = []
+    for rule in rules:
+        missing = line.amount - draft.total
+        if missing <= 0:
+            break
+        ov = row.overrides or {}
+        if rule.type == "source_order":
+            if draft.lines or ov.get("manual") is not None or (line.kind or "transfer") not in rule.kinds:
+                continue
+            cand = _free_candidate(session, row)
+            if cand is None:
+                continue
+            draft = set_source(session, row, cand, by, targets)
+            applied.append(rule.name)
+        elif rule.type == "fill_amount":
+            used, keys = _stock_on(draft)
+            res = fill_amount(
+                missing, targets, excluded=excluded_target_ids(session, targets), used=used,
+                avoid_keys=keys, price_step=rule.price_step, search_depth=rule.search_depth,
+            )  # fmt: skip
+            if res is None:
+                notes.append(f"{rule.name}: không tìm được sản phẩm phù hợp")
+                continue
+            items = [{"target_id": p.target.id, "quantity": str(p.quantity), "price": None,
+                      "rule": rule.id} for p in res.picks]  # fmt: skip
+            if ov.get("manual") is not None:
+                draft = set_manual(session, row, [*ov["manual"], *items], by, targets)
+            elif row.source_order_id is not None and draft.source_order_id is not None:
+                same = ov.get("source_order_id") == row.source_order_id
+                old = list(ov.get("extra") or []) if same else []
+                draft = set_extra(session, row, [*old, *items], by, targets)
+            else:
+                draft = set_manual(session, row, items, by, targets)
+            applied.append(rule.name)
+
+    left = line.amount - draft.total
+    if not applied:
+        head = "Không có quy tắc nào điền được."
+        if left < 0:
+            head = "Tổng đơn đã lớn hơn số tiền, quy tắc chỉ thêm món nên không điền được."
+        elif left == 0:
+            head = "Tổng đơn đã khớp số tiền, không cần điền."
+    else:
+        head = "Đã điền theo: " + "; ".join(applied) + "."
+    if left == 0:
+        tail = "" if not applied else " Tổng đã khớp số tiền: kiểm tra lại rồi Duyệt/Tạo đơn."
+    else:
+        tail = (f" Còn lệch {'+' if left < 0 else ''}{-left:,} đ: không có tổ hợp khớp đúng, "
+                "cần sửa tay trước khi duyệt.").replace(",", ".")  # fmt: skip
+    msg = head + tail + ("" if not notes else " (" + "; ".join(notes) + ")")
+    return draft, msg
 
 
 def reset(session: Session, row: QueueOrderRow, by: str, targets: Targets) -> Draft:

@@ -22,7 +22,7 @@ from sapo_tool.sapo_client import SapoError
 from sapo_tool.sheets import SheetError
 from sapo_tool.tool1_prepare import PrepareError
 
-from . import routes_mapping, routes_queue
+from . import routes_exclusions, routes_mapping, routes_queue
 from .auth import session_secret, verify_password
 from .jobs import Busy, Jobs
 from .state import AppState, CatalogMissing, Catalogs
@@ -51,6 +51,8 @@ def create_app(
     prepare=None,
     refresh_catalog=None,
     create=None,
+    exclusion_sheet=None,
+    rules_path: Path | None = None,
     frontend_dir: Path | None = PROJECT_ROOT / "frontend" / "dist",
 ) -> FastAPI:
     from sapo_tool.env import load_env
@@ -65,6 +67,11 @@ def create_app(
         from sapo_tool.catalog import refresh_catalog
     if create is None:
         from sapo_tool.tool2_create import create
+    if exclusion_sheet is None:
+        from sapo_tool.exclusions import open_sheet
+
+        def exclusion_sheet():
+            return open_sheet(settings, load_env().google_service_account_file)
     _setup_logging(data_dir)
 
     app = FastAPI(title="sapo-tool", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -77,6 +84,8 @@ def create_app(
         prepare=prepare,
         refresh_catalog=refresh_catalog,
         create=create,
+        exclusion_sheet=exclusion_sheet,
+        rules_path=rules_path,
     )
     app.add_middleware(
         SessionMiddleware,
@@ -113,6 +122,7 @@ def create_app(
 
     app.include_router(routes_queue.router)
     app.include_router(routes_mapping.router)
+    app.include_router(routes_exclusions.router)
 
     # --- built frontend (single page app) --------------------------------------
     if frontend_dir is not None and (frontend_dir / "index.html").exists():

@@ -106,6 +106,11 @@ export type DetailLine = {
   target_edited: boolean
   price_edited: boolean
   mapping_status: string | null
+  /** source: item of the source order; extra: added after them; manual: typed-in order */
+  kind: 'source' | 'extra' | 'manual'
+  item_index: number | null
+  /** name of the auto-fill rule that added this item */
+  rule: string | null
 }
 
 export type Candidate = {
@@ -133,6 +138,8 @@ export type Detail = {
   payment_edited: boolean
   manual: boolean
   manual_items: ManualItem[] | null
+  extra_items: ManualItem[]
+  autofill_message?: string
   status: QueueStatus
   reasons: Reason[]
   note: string | null
@@ -210,7 +217,27 @@ export type CatalogStatus = {
 
 export type Me = { username: string; role: string }
 
-export type ManualItem = { target_id: number; quantity: string; price: number | null }
+export type ManualItem = { target_id: number; quantity: string; price: number | null; rule?: string | null }
+
+export type ExclusionItem = {
+  id: number
+  row: number
+  name: string
+  unit: string | null
+  sku: string | null
+  reason: string | null
+  added_by: string | null
+  added_on: string | null
+  matches: { id: number; price: number; stock: number }[]
+}
+
+export type Exclusions = {
+  items: ExclusionItem[]
+  read_at: string | null
+  problems: string[]
+  sheet_link: string
+  tab: string
+}
 
 export type PaymentMethods = {
   methods: { id: number; name: string }[]

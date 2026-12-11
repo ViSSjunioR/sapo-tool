@@ -14,9 +14,11 @@
 | Module | Việc |
 |---|---|
 | `sapo_client.py` | Mở Playwright với hồ sơ Chrome; `get_json`, `post_json` trong phiên; phân trang; nhịp ~1 req/s; phát hiện hết phiên (401/redirect login) → dừng |
-| `sheets.py` | gspread + service account: đọc sao kê, ghi cột F/G/H/I, đọc sheet loại trừ |
+| `sheets.py` | gspread + service account: đọc sao kê, ghi cột F/G/H/I |
+| `exclusions.py` | Danh sách loại trừ (decisions #30): đọc/ghi tab "Danh sách loại trừ" của sheet master, bản sao `excluded_products`, khớp sản phẩm vanlieu165 theo tên + đơn vị |
+| `autofill.py`, `config/autofill_rules.yaml` | Nút "Tự động điền" (decisions #31): danh sách quy tắc + tìm tổ hợp sản phẩm theo số tiền; áp dụng ở `review.autofill` |
 | `catalog.py` | Tải variants vanlieu165 → `data/catalog_<store>.json` (cache, tải lại khi cũ hơn `catalog_max_age_minutes`); giá theo bảng giá bán lẻ; tồn tính theo variant gốc của packsize |
-| `mapping.py` | Chuẩn hóa tên (bỏ dấu, tách quy cách), rapidfuzz lấy ứng viên, tra/ghi bảng ánh xạ; mở rộng danh sách loại trừ |
+| `mapping.py` | Chuẩn hóa tên (bỏ dấu, tách quy cách), rapidfuzz lấy ứng viên, tra/ghi bảng ánh xạ |
 | `linker.py` | Ghép dòng sao kê ↔ đơn gốc (quy tắc ở decisions #6) |
 | `validator.py` | Dựng đơn nháp (giá vanlieu165) và đánh giá → `ready` hoặc `needs_review` + lý do |
 | `models.py`, `money.py`, `timeutil.py`, `config.py` | Đối tượng dữ liệu, tiền `int`, giờ UTC↔VN, đọc settings.yaml |
@@ -53,7 +55,10 @@ giữ mãi. Bản sao DB mỗi ngày ở `data/backups/` (giữ 30 bản).
   `remove_mapping`.
 - `mapping_history`: source_variant_id, old/new target + status, by, at (ai ghép gì, để
   hoàn tác khi ghép nhầm)
-- `exclusions`: rule_text (từ sheet), variant_id, store, confirmed
+- `excluded_products`: bản sao tab loại trừ (sheet_row, key = tên|đơn vị chuẩn hóa, name,
+  unit, sku, reason, added_by, added_on), thay toàn bộ mỗi lần đọc sheet. Bảng cũ
+  `exclusions` không còn dùng.
+- `app_meta`: key → JSON (vd. lần đọc sheet loại trừ cuối + lỗi dòng)
 - `users`: username, password_hash, role (`sale` | `admin`)
 - `audit_log`: who, action, target, payload, at
 - `runs`: tool, started, finished, summary (JSON), dry_run
@@ -91,7 +96,8 @@ Màn chính (theo ngày): nút **Tải dữ liệu** → bảng dòng sao kê (g
 `ready`/`approved`; nút **Tạo đơn (n dòng)**. Lỗi tải hiển thị thành thông báo.
 
 Đã làm (React 19 + antd 6 + TanStack Query, `frontend/src/pages/`): Đăng nhập, Danh sách
-sao kê (`/`), Chi tiết (`/dong/:id`), Bảng ánh xạ (`/anh-xa`).
+sao kê (`/`), Chi tiết (`/dong/:id`, có Tự động điền và Tạo đơn), Bảng ánh xạ (`/anh-xa`),
+Loại trừ (`/loai-tru`).
 
 Màn khác: Đăng nhập · Chi tiết đơn
 (đối chiếu món gốc ↔ món vanlieu165, ô tìm sản phẩm, tổng tính lại tức thì, nút Duyệt

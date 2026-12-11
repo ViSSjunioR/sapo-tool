@@ -140,6 +140,7 @@ class CreateSummary:
     stopped: str | None = None  # why the run stopped early (session expired, ...)
     # Full vanlieu165 variants read during the run: written back to the cached catalog
     fresh_variants: dict[int, dict] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
 
     def count(self, result: str) -> int:
         return sum(1 for o in self.outcomes if o.result == result)
@@ -148,6 +149,7 @@ class CreateSummary:
         return {
             "dry_run": self.dry_run,
             "stopped": self.stopped,
+            "warnings": self.warnings,
             "outcomes": [
                 {"key": o.key, "queue_id": o.queue_id, "result": o.result, "message": o.message,
                  "order_code": o.order_code, "amount": o.amount}
@@ -163,6 +165,7 @@ class CreateSummary:
         out = [head + (" · ".join(counts) or "Không có dòng nào.")]
         if self.stopped:
             out.append(f"DỪNG GIỮA CHỪNG: {self.stopped}")
+        out.extend(f"Lưu ý: {w}" for w in self.warnings)
         for o in self.outcomes:
             t = format_vn(o.time_utc)[-8:] if o.time_utc else "?"
             code = f" → {o.order_code}" if o.order_code else ""
@@ -443,6 +446,11 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
     st = settings.sheets.statement
     Session = make_session_factory(make_engine(env.db_path))
     started = datetime.now(UTC)
+    # Re-read the exclusions: a product added to the sheet since tool 1 ran must not go
+    # into an order (decisions #3, #30). Unreadable sheet: last copy, with a warning.
+    from .exclusions import refresh as refresh_exclusions
+
+    warning = refresh_exclusions(Session, settings, env.google_service_account_file, started)
 
     with Session() as session:
         def sheet_for(day: date, kind: str) -> LiveStatement:
@@ -481,6 +489,8 @@ def create(keys: list[str], by: str, dry_run: bool = False) -> CreateSummary:
                 SapoTargetApi(store, settings.sapo.page_limit, tgt.location_id),
                 sheet_for, targets, by, dry_run, log_failure=log_failure,
             )  # fmt: skip
+            if warning:
+                summary.warnings.append(warning)
         if summary.fresh_variants:
             # The screens show these items' fresh price and stock from now on.
             fresh = {vid: strip_variant(v) for vid, v in summary.fresh_variants.items()}

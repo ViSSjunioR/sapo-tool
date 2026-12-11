@@ -1,0 +1,199 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from sapo_tool import exclusions, review
+from sapo_tool.autofill import Rule, RulesError, fill_amount, load_rules
+from sapo_tool.config import PROJECT_ROOT, load_settings
+from sapo_tool.db import NameMapping, QueueOrderRow, make_engine, make_session_factory
+from sapo_tool.models import make_statement_lines
+from sapo_tool.review import ReviewError
+from sapo_tool.tool1_prepare import run_prepare
+
+from factories import FakeExclusionSheet, order, sline, target, vn
+
+SETTINGS = load_settings(PROJECT_ROOT / "config" / "settings.example.yaml")
+DAY = date(2026, 12, 10)
+NOW = vn("10-12-2026 12:00:00")
+RULES = [
+    Rule(id="don_goc", type="source_order", name="Theo đơn gốc"),
+    Rule(id="du_tien", type="fill_amount", name="Đủ số tiền"),
+]
+
+
+def amounts(res):
+    return sorted((p.target.id, p.quantity) for p in res.picks)
+
+
+# --- fill_amount -------------------------------------------------------------------
+
+
+def test_one_line_beats_two():
+    t = {1: target(1, 50000), 2: target(2, 20000), 3: target(3, 30000)}
+    res = fill_amount(100000, t)
+    assert res.diff == 0 and len(res.picks) == 1
+    assert amounts(res) == [(1, 2)]  # 2 × 50.000, fewer units than 5 × 20.000
+
+
+def test_stock_limits_quantity_and_needs_two_lines():
+    t = {1: target(1, 50000, "1"), 2: target(2, 20000, "2"), 3: target(3, 10000, "0")}
+    res = fill_amount(90000, t)
+    assert res.diff == 0 and amounts(res) == [(1, 1), (2, 2)]
+
+
+def test_excluded_used_and_avoided_products_are_skipped():
+    t = {1: target(1, 50000), 2: target(2, 25000), 3: target(3, 10000, "3")}
+    assert amounts(fill_amount(50000, t, excluded={1})) == [(2, 2)]
+    assert amounts(fill_amount(50000, t, avoid_keys={1, 2})) == [(3, 3)]  # stock 3: nearest
+    res = fill_amount(30000, t, excluded={1, 2}, used={3: Decimal(1)})
+    assert res.diff == -10000 and amounts(res) == [(3, 2)]  # only 2 left: nearest total
+
+
+def test_packsize_shares_stock_with_its_root():
+    # A case of 24 bottles (variant 2) and the bottle (1) draw on the same stock.
+    t = {1: target(1, 10000, "30"), 2: target(2, 240000, "30", root=1, factor="24")}
+    res = fill_amount(250000, t)
+    assert res is not None and res.diff == 0
+    assert {p.target.stock_key for p in res.picks} == {1} and len(res.picks) == 1
+
+
+def test_no_exact_total_gives_nearest():
+    t = {1: target(1, 40000), 2: target(2, 70000)}
+    res = fill_amount(50000, t)
+    assert res.diff == -10000 and amounts(res) == [(1, 1)]
+    res = fill_amount(50300, t)  # not a multiple of the price step
+    assert res.diff == -10300
+
+
+def test_nothing_to_pick():
+    assert fill_amount(0, {1: target(1, 1000)}) is None
+    assert fill_amount(5000, {1: target(1, 1000, "0")}) is None
+    assert fill_amount(5000, {1: target(1, 1234)}) is None  # price not a multiple of 500
+
+
+def test_rules_file(tmp_path):
+    rules = load_rules()  # the real config/autofill_rules.yaml
+    assert [r.type for r in rules] == ["source_order", "fill_amount"]
+    bad = tmp_path / "r.yaml"
+    bad.write_text("rules:\n  - {id: a, type: doan_nghia, name: x}\n", encoding="utf-8")
+    with pytest.raises(RulesError, match="chưa có trong code"):
+        load_rules(bad)
+    bad.write_text("rules:\n  - {id: a, type: fill_amount, name: x, enabled: false}\n",
+                   encoding="utf-8")  # fmt: skip
+    assert load_rules(bad) == []
+
+
+# --- the button (review.autofill) ----------------------------------------------------
+
+TARGETS = {
+    101: target(101, 26000),
+    201: target(201, 50000, "10"),
+    202: target(202, 4000, "100"),
+    203: target(203, 1000, "100"),
+}
+
+
+@pytest.fixture
+def session(tmp_path):
+    with make_session_factory(make_engine(tmp_path / "app.db"))() as s:
+        s.add(NameMapping(source_variant_id=11, target_variant_id=101, status="confirmed"))
+        s.flush()
+        yield s
+
+
+def prepare(session, rows, orders):
+    stmt = make_statement_lines(
+        [(i + 2, vn(t), amt, d, "Chưa tạo") for i, (t, amt, d) in enumerate(rows)]
+    )
+    run_prepare(session, SETTINGS, DAY, "sheet", stmt, [],
+                lambda a, b: [o for o in orders if a <= o.created_on_utc <= b],
+                TARGETS, NOW)  # fmt: skip
+    return [session.query(QueueOrderRow).filter_by(statement_key=x.key).one() for x in stmt]
+
+
+def test_no_source_fills_whole_amount_as_typed_items(session):
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 100000, "A")], [])
+    assert row.reasons == ["no_source"]
+    _, msg = review.autofill(session, row, "sale01", TARGETS, RULES)
+    assert row.status == "ready" and row.total == 100000
+    assert row.overrides["manual"] == [
+        {"target_id": 201, "quantity": "2", "price": None, "rule": "du_tien"}
+    ]
+    assert "Đủ số tiền" in msg and "khớp" in msg
+    # Back to "no source" with the usual button: nothing else was changed.
+    review.set_manual(session, row, None, "sale01", TARGETS)
+    assert row.reasons == ["no_source"]
+
+
+def test_source_order_gap_is_filled_with_extra_items_and_kept_on_rerun(session):
+    # Customer paid 30.000; the source order maps to 26.000 at vanlieu165.
+    o1 = order(1, "10-12-2026 08:58:00", 30000, (sline(11),))
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 30000, "A")], [o1])
+    assert row.reasons == ["amount_mismatch"] and row.total == 26000
+    review.autofill(session, row, "sale01", TARGETS, RULES)
+    assert row.status == "ready" and row.total == 30000
+    assert row.source_order_id == 1
+    assert row.overrides["source_order_id"] == 1
+    assert row.overrides["extra"] == [{"target_id": 202, "quantity": "1", "price": None, "rule": "du_tien"}]
+    assert [li.target_variant_id for li in row.lines] == [101, 202]
+
+    prepare(session, [("10-12-2026 09:00:00", 30000, "A")], [o1])  # "Tải dữ liệu" again
+    session.refresh(row)
+    assert row.status == "ready" and row.total == 30000
+
+    review.set_extra(session, row, [], "sale01", TARGETS)  # sale removes the added item
+    assert row.total == 26000 and "extra" not in row.overrides
+
+
+def test_rule_order_source_first_then_fill(session):
+    # One order, two lines of its amount: A gets it, B has none until A drops it.
+    o1 = order(1, "10-12-2026 08:58:00", 26000, (sline(11),))
+    a, b = prepare(session, [("10-12-2026 09:00:00", 26000, "A"),
+                             ("10-12-2026 09:01:00", 26000, "B")], [o1])  # fmt: skip
+    assert a.source_order_id == 1 and b.source_order_id is None
+    review.set_manual(session, a, [{"target_id": 202, "quantity": "1"}], "sale01", TARGETS)
+    assert a.source_order_id is None  # order 1 is free again
+    _, msg = review.autofill(session, b, "sale01", TARGETS, RULES)
+    assert b.source_order_id == 1 and b.status == "ready"
+    assert "Theo đơn gốc" in msg and "Đủ số tiền" not in msg
+
+
+def test_keeps_typed_items_and_fills_rest(session):
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 55000, "A")], [])
+    review.set_manual(session, row, [{"target_id": 201, "quantity": "1"}], "s", TARGETS)
+    review.autofill(session, row, "s", TARGETS, RULES)
+    items = row.overrides["manual"]
+    assert items[0] == {"target_id": 201, "quantity": "1", "price": None}
+    assert row.total == 55000 and len(items) == 2
+    assert all(it["target_id"] != 201 for it in items[1:])  # not the same product again
+
+
+def test_refuses_unmapped_or_excluded_items(session):
+    o1 = order(1, "10-12-2026 08:58:00", 30000, (sline(12),))  # item 12 not mapped
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 30000, "A")], [o1])
+    with pytest.raises(ReviewError, match="chưa ghép"):
+        review.autofill(session, row, "s", TARGETS, RULES)
+
+
+def test_excluded_products_are_not_picked_and_mismatch_stays(session):
+    from dataclasses import replace
+
+    targets = {k: replace(v, unit="Cái") for k, v in TARGETS.items()}
+    exclusions.sync(session, FakeExclusionSheet(
+        [["Tên sản phẩm", "Đơn vị"], ["VL 201", "Cái"], ["VL 202", "Cái"], ["VL 203", "Cái"]]
+    ), NOW)  # fmt: skip
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 100000, "A")], [])
+    _, msg = review.autofill(session, row, "s", targets, RULES)
+    # Only 101 (26.000) is left: 4 × 26.000 = 104.000 is nearest; cannot be approved.
+    assert row.total == 104000 and row.reasons == ["amount_mismatch"]
+    assert "lệch +4.000" in msg
+    with pytest.raises(ReviewError):
+        review.approve(session, row, "s", targets)
+
+
+def test_nothing_to_do_when_amount_already_matches(session):
+    o1 = order(1, "10-12-2026 08:58:00", 26000, (sline(11),))
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 26000, "A")], [o1])
+    _, msg = review.autofill(session, row, "s", TARGETS, RULES)
+    assert "không cần điền" in msg and row.overrides is None

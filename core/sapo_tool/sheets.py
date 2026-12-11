@@ -106,11 +106,8 @@ def parse_statement_rows(
     return make_statement_lines(picked, kind), problems
 
 
-def open_worksheet(
-    sheet_id: str, tab_gid: int, service_account_file: Path | None, title: str | None = None
-):
-    """The tab with `tab_gid`, or the tab named `title` when given (None if that
-    tab does not exist)."""
+def open_book(sheet_id: str, service_account_file: Path | None, what: str = "sheet sao kê"):
+    """The spreadsheet, with Google errors turned into SheetError (Vietnamese)."""
     import gspread
 
     if service_account_file is None:
@@ -119,19 +116,11 @@ def open_worksheet(
         raise SheetError("Không tìm thấy file service account khai báo trong .env")
     try:
         gc = gspread.service_account(filename=str(service_account_file))
-        book = gc.open_by_key(sheet_id)
-        if title is not None:
-            try:
-                return book.worksheet(title)
-            except gspread.exceptions.WorksheetNotFound:
-                return None
-        return book.get_worksheet_by_id(tab_gid)
+        return gc.open_by_key(sheet_id)
     except gspread.exceptions.SpreadsheetNotFound as exc:
         raise SheetError(
-            "Không mở được sheet sao kê: sai ID hoặc chưa share cho email service account"
+            f"Không mở được {what}: sai ID hoặc chưa share cho email service account"
         ) from exc
-    except gspread.exceptions.WorksheetNotFound as exc:
-        raise SheetError(f"Sheet sao kê không có tab gid={tab_gid}") from exc
     except PermissionError as exc:
         # gspread raises a bare PermissionError on 403; the APIError is the cause.
         cause = exc.__cause__
@@ -142,8 +131,29 @@ def open_worksheet(
                 "chờ vài phút rồi thử lại."
             ) from exc
         raise SheetError(
-            "Không có quyền mở sheet sao kê: hãy share sheet (Editor) cho email service account"
+            f"Không có quyền mở {what}: hãy share sheet (Editor) cho email service account"
         ) from exc
+    except gspread.exceptions.APIError as exc:
+        raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
+
+
+def open_worksheet(
+    sheet_id: str, tab_gid: int, service_account_file: Path | None, title: str | None = None
+):
+    """The tab with `tab_gid`, or the tab named `title` when given (None if that
+    tab does not exist)."""
+    import gspread
+
+    book = open_book(sheet_id, service_account_file)
+    try:
+        if title is not None:
+            try:
+                return book.worksheet(title)
+            except gspread.exceptions.WorksheetNotFound:
+                return None
+        return book.get_worksheet_by_id(tab_gid)
+    except gspread.exceptions.WorksheetNotFound as exc:
+        raise SheetError(f"Sheet sao kê không có tab gid={tab_gid}") from exc
     except gspread.exceptions.APIError as exc:
         raise SheetError(f"Google Sheets báo lỗi: {exc}") from exc
 

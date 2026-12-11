@@ -260,6 +260,15 @@ def _candidates(
     return out
 
 
+def _rule_names() -> dict[str, str]:
+    from sapo_tool.autofill import RulesError, load_rules
+
+    try:
+        return {r.id: r.name for r in load_rules()}
+    except RulesError:
+        return {}
+
+
 def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
     line = s.get(StatementLineRow, row.statement_key)
     targets = st.catalogs.targets()
@@ -275,10 +284,22 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
             )
         )
     }
+    manual_items = ov.get("manual")
+    extra = (ov.get("extra") or []) if same else []
+    first_extra = len(row.lines) - len(extra)
+    rule_names = _rule_names()
     lines = []
     for li in row.lines:
         t = targets.get(li.target_variant_id) if li.target_variant_id else None
         m = maps.get(li.source_variant_id)
+        if manual_items is not None:
+            kind, idx = "manual", li.position
+            item = manual_items[idx] if idx < len(manual_items) else {}
+        elif li.position >= first_extra:
+            kind, idx = "extra", li.position - first_extra
+            item = extra[idx]
+        else:
+            kind, idx, item = "source", None, {}
         lines.append({
             "position": li.position, "source_variant_id": li.source_variant_id,
             "source_name": li.source_name, "unit": li.unit, "quantity": str(li.quantity),
@@ -291,6 +312,8 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
             "issues": _reasons(li.issues),
             "target_edited": str(li.position) in tmap, "price_edited": str(li.position) in pmap,
             "mapping_status": m.status if m else None,
+            "kind": kind, "item_index": idx,
+            "rule": rule_names.get(item.get("rule"), item.get("rule")) if item.get("rule") else None,
         })  # fmt: skip
     editable = row.status in review.EDITABLE
     kind = (line.kind if line else None) or "transfer"
@@ -311,6 +334,7 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
         "payment_edited": "payment_method_id" in ov,
         "manual": ov.get("manual") is not None,
         "manual_items": ov.get("manual"),
+        "extra_items": extra,
         "status": row.status, "reasons": _reasons(row.reasons), "note": row.note,
         "total": row.total, "diff": row.total - (line.amount if line else 0),
         "source_order_id": row.source_order_id, "source_order_code": row.source_order_code,
@@ -359,6 +383,11 @@ class ManualItem(BaseModel):
     target_id: int
     quantity: str
     price: int | None = None  # null = vanlieu165 retail price
+    rule: str | None = None  # auto-fill rule that added it (#31), kept when editing
+
+
+class ExtraIn(BaseModel):
+    items: list[ManualItem]
 
 
 class ManualIn(BaseModel):
@@ -419,6 +448,31 @@ def set_manual(queue_id: int, body: ManualIn, s: Session = Depends(db),
     items = None if body.items is None else [i.model_dump() for i in body.items]
     review.set_manual(s, row, items, u.username, st.catalogs.targets())
     return _done(s, st, row)
+
+
+@router.put("/queue/{queue_id}/extra")
+def set_extra(queue_id: int, body: ExtraIn, s: Session = Depends(db),
+              st: AppState = Depends(state), u: User = Depends(current_user)):  # fmt: skip
+    row = _row(s, queue_id)
+    review.set_extra(s, row, [i.model_dump() for i in body.items], u.username, st.catalogs.targets())
+    return _done(s, st, row)
+
+
+@router.post("/queue/{queue_id}/autofill")
+def autofill(queue_id: int, s: Session = Depends(db),
+             st: AppState = Depends(state), u: User = Depends(current_user)):  # fmt: skip
+    """Fill the missing amount by the rules of config/autofill_rules.yaml (#31)."""
+    from sapo_tool.autofill import RulesError, load_rules
+
+    try:
+        rules = load_rules(st.rules_path)
+    except RulesError as exc:
+        raise HTTPException(500, str(exc)) from exc
+    row = _row(s, queue_id)
+    _, msg = review.autofill(s, row, u.username, st.catalogs.targets(), rules)
+    out = _done(s, st, row)
+    out["autofill_message"] = msg
+    return out
 
 
 @router.post("/queue/{queue_id}/skip")

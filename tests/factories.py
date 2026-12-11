@@ -82,3 +82,24 @@ def raw_variant(t: TargetVariant, location_id: int = 785056, stock: str | None =
                          "available": float(stock if stock is not None else t.stock_available)}],
         "output_vat_id": 2473935, "output_vat_rate": 8.0, "output_vat_invoice_tax_name": "8%",
     }  # fmt: skip
+
+
+class FakeExclusionSheet:
+    """In-memory exclusions tab (exclusions.ExclusionSheet)."""
+
+    def __init__(self, values: list[list[str]] | None = None):
+        self.rows: list[list[str]] = [list(r) for r in values or []]
+
+    def values(self) -> list[list[str]]:
+        return [list(r) for r in self.rows]
+
+    def append(self, row: list[str]) -> None:
+        from sapo_tool.exclusions import HEADER
+
+        if not self.rows:
+            self.rows.append(list(HEADER))
+        self.rows.append(list(row))
+
+    def delete_rows(self, rows: list[int]) -> None:
+        for r in sorted(set(rows), reverse=True):
+            del self.rows[r - 1]

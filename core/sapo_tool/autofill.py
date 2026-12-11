@@ -1,0 +1,216 @@
+"""Rules behind the "Tự động điền" button of the detail screen (decisions #31).
+
+The rules live in config/autofill_rules.yaml: order, on/off and parameters. Each rule
+*type* is code here (matching, not meaning), so a new kind of rule is added by asking
+Claude to write it. Applying the rules is in review.autofill; this module holds the
+rule list and the search of the default rule.
+
+Default rule `fill_amount`: pick vanlieu165 products in stock, not excluded, so that
+their total equals the missing amount. Preference: fewest lines, then (greedily)
+fewer units and more stock. No exact combination → the nearest total; the order then
+still shows "Tổng đơn lệch" and cannot be approved until a person fixes it.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, ConfigDict
+
+from .config import PROJECT_ROOT
+from .models import TargetVariant
+
+DEFAULT_RULES_PATH = PROJECT_ROOT / "config" / "autofill_rules.yaml"
+RULE_TYPES = ("source_order", "fill_amount")
+
+
+class Rule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    type: str
+    name: str
+    enabled: bool = True
+    # source_order: which statement kinds it may pick a source order for
+    kinds: list[str] = ["transfer"]
+    # fill_amount: only prices that are a multiple of this (VND)
+    price_step: int = 500
+    # fill_amount: how many lines the search tries at most (not a limit on the order)
+    search_depth: int = 12
+
+
+class RulesError(Exception):
+    pass
+
+
+def load_rules(path: Path | str | None = None) -> list[Rule]:
+    """Enabled rules, top to bottom. Read on every use, so editing the file needs no
+    restart."""
+    path = Path(path) if path else DEFAULT_RULES_PATH
+    if not path.exists():
+        raise RulesError(f"Không tìm thấy file quy tắc {path.name}.")
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        rules = [Rule.model_validate(r) for r in data.get("rules") or []]
+    except ValueError as exc:
+        raise RulesError(f"File quy tắc {path.name} sai cấu trúc: {exc}") from exc
+    for r in rules:
+        if r.type not in RULE_TYPES:
+            raise RulesError(f"Quy tắc \"{r.id}\": loại \"{r.type}\" chưa có trong code.")
+        if r.price_step <= 0 or r.search_depth <= 0:
+            raise RulesError(f"Quy tắc \"{r.id}\": price_step và search_depth phải > 0.")
+    ids = [r.id for r in rules]
+    if len(ids) != len(set(ids)):
+        raise RulesError("File quy tắc có id trùng nhau.")
+    return [r for r in rules if r.enabled]
+
+
+# --- fill_amount -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Pick:
+    target: TargetVariant
+    quantity: int
+
+    @property
+    def amount(self) -> int:
+        return self.target.price * self.quantity
+
+
+@dataclass(frozen=True)
+class FillResult:
+    want: int
+    picks: tuple[Pick, ...]
+
+    @property
+    def total(self) -> int:
+        return sum(p.amount for p in self.picks)
+
+    @property
+    def diff(self) -> int:
+        return self.total - self.want
+
+
+def fill_amount(
+    want: int,
+    targets: Mapping[int, TargetVariant],
+    *,
+    excluded: Collection[int] = (),
+    used: Mapping[int, Decimal] | None = None,
+    avoid_keys: Collection[int] = (),
+    price_step: int = 500,
+    search_depth: int = 12,
+    node_budget: int = 2_000,
+) -> FillResult | None:
+    """Products whose total is `want` (or as near as possible).
+
+    used: root units of stock already taken per stock key (items already on the order).
+    avoid_keys: stock keys not to pick again (products already on the order).
+    Each pick is a different product (stock key), with a whole quantity within stock.
+    Returns None when nothing can be picked at all.
+    """
+    if want <= 0:
+        return None
+    used = used or {}
+    avoid = set(avoid_keys)
+
+    # Products by price, in units of price_step; the most stock first.
+    groups: dict[int, list[tuple[TargetVariant, int]]] = defaultdict(list)
+    for t in targets.values():
+        if t.id in excluded or t.price <= 0 or t.price % price_step or t.stock_key in avoid:
+            continue
+        free = t.stock_available - used.get(t.stock_key, Decimal(0))
+        cap = int(free / t.stock_factor) if t.stock_factor > 0 else 0
+        if cap >= 1:
+            groups[t.price // price_step].append((t, cap))
+    if not groups:
+        return None
+    for g in groups.values():
+        g.sort(key=lambda tc: (-tc[1], tc[0].id))
+    max_cap = {p: g[0][1] for p, g in groups.items()}
+
+    goal = want // price_step  # in units; exact only when want is a multiple
+    exact_possible = want % price_step == 0
+    limit = max(2 * goal, min(groups)) + 1  # sums above this are never nearer
+    mask = (1 << (limit + 1)) - 1
+
+    # One line = one product × quantity: every reachable amount, with its prices
+    # (larger price first = fewer units).
+    one: dict[int, list[int]] = defaultdict(list)
+    for p in sorted(groups, reverse=True):
+        for q in range(1, min(max_cap[p], limit // p) + 1):
+            one[q * p].append(p)
+    amounts = sorted(one, reverse=True)
+
+    # levels[k]: bitset of sums reachable with exactly k lines (a product may repeat
+    # here; the backtracking below keeps products distinct).
+    levels = [1]
+    found: list[tuple[int, int, int]] = []  # (distance, lines, sum in units)
+    exact_at = None
+    for k in range(1, search_depth + 1):
+        cur = 0
+        for a in amounts:
+            cur |= levels[-1] << a
+        cur &= mask
+        levels.append(cur)
+        if not cur:
+            break
+        if exact_possible and cur >> goal & 1:
+            found.append((0, k, goal))
+            exact_at = exact_at or k
+        low = cur & ((1 << goal) - 1) if exact_possible else cur & ((1 << (goal + 1)) - 1)
+        if low:
+            s = low.bit_length() - 1
+            found.append((want - s * price_step, k, s))
+        high = cur >> (goal + 1)
+        if high:
+            s = (high & -high).bit_length() - 1 + goal + 1
+            found.append((s * price_step - want, k, s))
+        if exact_at is not None and k >= exact_at + 2:
+            break  # two spare levels in case products clash at the first one
+    if not found:
+        return None
+    found.sort()
+
+    budget = [node_budget]
+
+    def pick_product(p: int, q: int, taken: set[int]) -> TargetVariant | None:
+        for t, cap in groups[p]:
+            if cap >= q and t.stock_key not in taken:
+                return t
+        return None
+
+    def solve(total: int, k: int, taken: set[int]) -> list[Pick] | None:
+        budget[0] -= 1
+        if budget[0] < 0:
+            return None
+        if k == 1:
+            options = [total] if total in one else []
+        else:
+            below = levels[k - 1]
+            options = [a for a in amounts if a < total and below >> (total - a) & 1]
+        for a in options:
+            for p in one[a]:
+                t = pick_product(p, a // p, taken)
+                if t is None:
+                    continue
+                if k == 1:
+                    return [Pick(t, a // p)]
+                rest = solve(total - a, k - 1, taken | {t.stock_key})
+                if rest is not None:
+                    return [Pick(t, a // p), *rest]
+        return None
+
+    for _, k, total in found[:10]:
+        budget[0] = node_budget
+        picks = solve(total, k, set(avoid))
+        if picks is not None:
+            picks.sort(key=lambda pk: -pk.amount)
+            return FillResult(want, tuple(picks))
+    return None

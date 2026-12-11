@@ -22,6 +22,7 @@ stores:
 
 sheets:
   exclusions_id: 14OJjUwwlbTMPKS7HxqlepnxNB05KPiNbKcccEdqml10
+  exclusions_tab: Danh sách loại trừ   # tab tool đọc/ghi: No, SKU, Tên sản phẩm, Đơn vị, Lý do, Người thêm, Ngày thêm
   statement:
     # Mỗi ngày một file (decisions #19): link nhập trên giao diện / --sheet.
     # default_id chỉ dùng khi chưa có link nào cho ngày đó.

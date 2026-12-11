@@ -61,6 +61,7 @@ class Catalogs:
             return {
                 "fetched_at": fetched_at, "targets": targets,
                 "index": NameIndex(products), "matcher": Matcher(targets.values()),
+                "skus": {v["id"]: v.get("sku") for v in variants},
             }  # fmt: skip
         products = [
             Product(v["id"], v.get("name") or v.get("product_name") or "", v.get("unit"),
@@ -89,6 +90,10 @@ class Catalogs:
         self.targets()
         return self._load("target")["matcher"]
 
+    def sku(self, variant_id: int) -> str | None:
+        self.targets()
+        return self._load("target")["skus"].get(variant_id)
+
     def source_index(self) -> NameIndex | None:
         c = self._load("source")
         return c["index"] if c else None
@@ -106,3 +111,6 @@ class AppState:
     refresh_catalog: Callable = field(default=None)
     # (statement keys, by, dry_run) -> CreateSummary (tool 2)
     create: Callable = field(default=None)
+    # () -> ExclusionSheet (the exclusions tab of the master sheet, decisions #30)
+    exclusion_sheet: Callable = field(default=None)
+    rules_path: Path | None = None  # config/autofill_rules.yaml when None

@@ -12,7 +12,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import (
-    Exclusion,
     FetchState,
     MappingHistory,
     NameMapping,
@@ -295,7 +294,7 @@ def save_draft(session: Session, draft: Draft, source_order_code: str | None) ->
     return result
 
 
-# --- mapping & exclusions --------------------------------------------------
+# --- mapping --------------------------------------------------------------
 
 
 def mapping_lookup(session: Session) -> MappingLookup:
@@ -361,13 +360,3 @@ def remove_mapping(session: Session, source_id: int, by: str) -> bool:
     )
     session.delete(row)
     return True
-
-
-def excluded_ids(session: Session) -> tuple[set[int], set[int]]:
-    """(source variant ids, target variant ids) of confirmed exclusions."""
-    rows = session.execute(
-        select(Exclusion.store, Exclusion.variant_id).where(Exclusion.confirmed.is_(True))
-    ).all()
-    source = {vid for store, vid in rows if store == "source"}
-    target = {vid for store, vid in rows if store == "target"}
-    return source, target

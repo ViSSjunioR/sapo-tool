@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Input, InputNumber, Modal, Select, Spin, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, type Candidate, type Detail, type DetailLine, type ManualItem, type PaymentMethods, type Product } from '../api'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { api, type Candidate, type Detail, type DetailLine, type Job, type ManualItem, type PaymentMethods, type Product } from '../api'
 import { STATUS, qty, vnDateTime, vnTime, vnd } from '../format'
 
 const USABLE = new Set(['rule', 'auto', 'confirmed'])
@@ -190,15 +190,18 @@ export default function DetailPage() {
   const [params] = useSearchParams()
   const back = `/?ngay=${params.get('ngay') ?? ''}`
   const qc = useQueryClient()
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const key = ['queue', id]
   const d = useQuery({ queryKey: key, queryFn: () => api.get<Detail>(`/api/queue/${id}`) })
 
+  const navigate = useNavigate()
+  const [fillMsg, setFillMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const act = useMutation({
     mutationFn: (fn: () => Promise<Detail>) => fn(),
     onSuccess: (data) => {
       qc.setQueryData(key, data)
       qc.invalidateQueries({ queryKey: ['day'] })
+      setFillMsg(data.autofill_message ? { text: data.autofill_message, ok: data.diff === 0 } : null)
     },
     onError: (e) => message.error((e as Error).message),
   })
@@ -278,18 +281,23 @@ export default function DetailPage() {
 
   const items: ManualItem[] = x.manual_items ?? []
   const saveItems = (next: ManualItem[]) => run(() => api.put(`/api/queue/${x.id}/manual`, { items: next }))
-  const editItem = (pos: number, patch: Partial<ManualItem>) =>
-    saveItems(items.map((it, i) => (i === pos ? { ...it, ...patch } : it)))
+  const saveExtra = (next: ManualItem[]) => run(() => api.put(`/api/queue/${x.id}/extra`, { items: next }))
   const isCash = x.statement.kind === 'cash'
+  const sourceLines = x.lines.filter((l) => l.kind === 'source')
+  const extraLines = x.lines.filter((l) => l.kind === 'extra')
 
-  const manualColumns: ColumnsType<DetailLine> = [
+  /** Columns for vanlieu165 items given directly: typed in, or added by auto-fill. */
+  const itemColumns = (title: string, list: ManualItem[], save: (next: ManualItem[]) => void): ColumnsType<DetailLine> => {
+    const edit = (i: number, patch: Partial<ManualItem>) => save(list.map((it, j) => (j === i ? { ...it, ...patch } : it)))
+    return [
     {
-      title: 'Sản phẩm vanlieu165 (tự nhập)', key: 'tgt',
+      title, key: 'tgt',
       render: (_, l) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {l.target_name ? <span>{l.target_name}</span> : <span className="bad">{l.source_name}</span>}
           <span className="small">
             <span className="muted">{l.target_unit ?? l.unit ?? '—'}</span>
+            {l.rule && <Tag color="purple" style={{ marginLeft: 6 }}>Tự động: {l.rule}</Tag>}
             {l.issues.map((i) => <span key={i.code} className="bad"> · {i.label}</span>)}
           </span>
         </div>
@@ -298,7 +306,7 @@ export default function DetailPage() {
     {
       title: 'SL', key: 'qty', width: 100, align: 'right',
       render: (_, l) => <QtyCell value={l.quantity} disabled={!editable}
-        onSave={(q) => editItem(l.position, { quantity: q })} />,
+        onSave={(q) => edit(l.item_index ?? 0, { quantity: q })} />,
     },
     {
       title: 'Tồn', dataIndex: 'stock', width: 70, align: 'right',
@@ -308,16 +316,55 @@ export default function DetailPage() {
     {
       title: 'Giá trên đơn', key: 'price', width: 170, align: 'right',
       render: (_, l) => (
-        <PriceCell line={{ ...l, price_edited: items[l.position]?.price != null, source_price: l.retail_price ?? l.price }}
-          disabled={!editable} onSave={(price) => editItem(l.position, { price })} />
+        <PriceCell line={{ ...l, price_edited: list[l.item_index ?? 0]?.price != null, source_price: l.retail_price ?? l.price }}
+          disabled={!editable} onSave={(price) => edit(l.item_index ?? 0, { price })} />
       ),
     },
     { title: 'Thành tiền', dataIndex: 'line_amount', width: 120, align: 'right', render: (v) => <span className="num">{vnd(v)}</span> },
     {
       title: '', key: 'del', width: 60,
-      render: (_, l) => editable && <a className="bad" onClick={() => saveItems(items.filter((_, i) => i !== l.position))}>Xóa</a>,
+      render: (_, l) => editable && <a className="bad" onClick={() => save(list.filter((_, i) => i !== l.item_index))}>Xóa</a>,
     },
   ]
+  }
+  const manualColumns = itemColumns('Sản phẩm vanlieu165 (tự nhập)', items, saveItems)
+  const extraColumns = itemColumns('Món thêm (vanlieu165)', x.extra_items, saveExtra)
+
+  const totalRow = (span: number, tail: boolean) => (
+    <Table.Summary.Row>
+      <Table.Summary.Cell index={0} colSpan={span}><strong>Tổng đơn vanlieu165</strong></Table.Summary.Cell>
+      <Table.Summary.Cell index={1} align="right"><strong className="num">{vnd(x.total)}</strong></Table.Summary.Cell>
+      {tail && <Table.Summary.Cell index={2} />}
+    </Table.Summary.Row>
+  )
+
+  const startCreate = () =>
+    modal.confirm({
+      title: `Tạo đơn ${vnd(x.statement.amount)} trên vanlieu165?`,
+      content: (
+        <>
+          <p>Đơn được tạo thật trên Sapo, cột F trên sheet chuyển sang "Đã tạo".</p>
+          <p className="muted">Trước khi tạo, tool kiểm tra lại giá và tồn mới nhất; nếu không còn hợp lệ, dòng
+            chuyển về Cần xem, không tạo. Tiến trình hiện ở màn danh sách.</p>
+        </>
+      ),
+      okText: 'Tạo đơn',
+      cancelText: 'Thôi',
+      onOk: async () => {
+        try {
+          if (x.status === 'ready') await api.post<Detail>(`/api/queue/${x.id}/approve`)
+          const j = await api.post<Job>('/api/create', { statement_keys: [x.key], dry_run: false })
+          qc.setQueryData(['job'], j)
+          qc.invalidateQueries({ queryKey: ['day'] })
+          navigate(back)
+        } catch (e) {
+          message.error((e as Error).message)
+          qc.invalidateQueries({ queryKey: key })
+        }
+      },
+    })
+  const canCreate = x.can_approve || x.status === 'approved' || x.status === 'error'
+
 
   const pickSource = (c: Candidate) => {
     if (!editable || c.id === x.source_order_id || c.used_by?.locked) return
@@ -371,12 +418,19 @@ export default function DetailPage() {
           )}
           {x.error && <Alert type={x.status === 'error' ? 'error' : 'warning'} showIcon title={x.error} />}
 
+          {fillMsg && (
+            <Alert type={fillMsg.ok ? 'success' : 'warning'} showIcon closable onClose={() => setFillMsg(null)}
+              title={<><strong>Tự động điền:</strong> {fillMsg.text}</>} />
+          )}
+
           <section className="panel">
             <div className="panel-head" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2>{x.manual ? 'Món tự nhập (không dùng đơn gốc)' : 'Món: đơn gốc → vanlieu165'}</h2>
               {x.manual ? (
                 editable && (
                   <span className="row" style={{ gap: 8 }}>
+                    <Button type="primary" ghost onClick={() => run(() => api.post(`/api/queue/${x.id}/autofill`))}>
+                      Tự động điền</Button>
                     <Button onClick={() => setAdding(true)}>+ Thêm sản phẩm</Button>
                     <Button type="link" onClick={() => run(() => api.put(`/api/queue/${x.id}/manual`, { items: null }))}>
                       Bỏ tự nhập, dùng đơn gốc</Button>
@@ -386,7 +440,11 @@ export default function DetailPage() {
                 <span className="row" style={{ gap: 8 }}>
                   <span className="muted">Sửa sản phẩm ghép hoặc giá chỉ cho đơn này; tổng tính lại ngay</span>
                   {editable && (
-                    <Button type="link" onClick={() => saveItems([])}>Tự nhập món</Button>
+                    <>
+                      <Button type="primary" ghost onClick={() => run(() => api.post(`/api/queue/${x.id}/autofill`))}>
+                        Tự động điền</Button>
+                      <Button type="link" onClick={() => saveItems([])}>Tự nhập món</Button>
+                    </>
                   )}
                 </span>
               )}
@@ -396,33 +454,32 @@ export default function DetailPage() {
                 <Table<DetailLine>
                   rowKey="position" size="middle" columns={manualColumns} dataSource={x.lines}
                   pagination={false} loading={act.isPending} scroll={{ x: 760 }}
-                  summary={() => (
-                    <Table.Summary.Row>
-                      <Table.Summary.Cell index={0} colSpan={4}><strong>Tổng đơn vanlieu165</strong></Table.Summary.Cell>
-                      <Table.Summary.Cell index={1} align="right"><strong className="num">{vnd(x.total)}</strong></Table.Summary.Cell>
-                      <Table.Summary.Cell index={2} />
-                    </Table.Summary.Row>
-                  )}
+                  summary={() => totalRow(4, true)}
                 />
               ) : (
                 <div className="muted" style={{ padding: 16 }}>Chưa có món. Bấm "+ Thêm sản phẩm" để chọn sản phẩm vanlieu165.</div>
               )
             ) : x.source_order_id ? (
-              <Table<DetailLine>
-                rowKey="position"
-                size="middle"
-                columns={columns}
-                dataSource={x.lines}
-                pagination={false}
-                loading={act.isPending}
-                scroll={{ x: 860 }}
-                summary={() => (
-                  <Table.Summary.Row>
-                    <Table.Summary.Cell index={0} colSpan={5}><strong>Tổng đơn vanlieu165</strong></Table.Summary.Cell>
-                    <Table.Summary.Cell index={1} align="right"><strong className="num">{vnd(x.total)}</strong></Table.Summary.Cell>
-                  </Table.Summary.Row>
+              <>
+                <Table<DetailLine>
+                  rowKey="position"
+                  size="middle"
+                  columns={columns}
+                  dataSource={sourceLines}
+                  pagination={false}
+                  loading={act.isPending}
+                  scroll={{ x: 860 }}
+                  summary={extraLines.length ? undefined : () => totalRow(5, false)}
+                />
+                {extraLines.length > 0 && (
+                  <Table<DetailLine>
+                    rowKey="position" size="middle" columns={extraColumns} dataSource={extraLines}
+                    pagination={false} loading={act.isPending} scroll={{ x: 760 }}
+                    style={{ borderTop: '1px solid #E3E6EB' }}
+                    summary={() => totalRow(4, true)}
+                  />
                 )}
-              />
+              </>
             ) : (
               <div className="muted" style={{ padding: 16 }}>
                 Chưa có đơn gốc. Chọn đơn gốc ở cột bên phải{editable && <>, hoặc <a onClick={() => saveItems([])}>tự nhập món</a></>}.
@@ -474,7 +531,7 @@ export default function DetailPage() {
             <div className="sumrow"><span>Tổng đơn vanlieu165</span><strong className="num">{vnd(x.total)}</strong></div>
             <div className="sumrow"><span>Chênh lệch</span>
               <strong className={`num ${x.diff === 0 ? 'ok' : 'bad'}`}>{x.diff > 0 ? '+' : ''}{vnd(x.diff)}</strong></div>
-            <p className="small muted">Nút Duyệt chỉ bật khi tổng khớp, không còn món chưa ghép, món loại trừ hay thiếu tồn.</p>
+            <p className="small muted">Nút Duyệt và Tạo đơn chỉ bật khi tổng khớp, không còn món chưa ghép, món loại trừ hay thiếu tồn.</p>
             {x.edited_by && <p className="small muted">Sửa lần cuối: {x.edited_by}, {vnDateTime(x.edited_at)}</p>}
             {x.approved_by && <p className="small muted">Duyệt: {x.approved_by}, {vnDateTime(x.approved_at)}</p>}
             <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -491,11 +548,16 @@ export default function DetailPage() {
                 <Button onClick={() => run(() => api.post(`/api/queue/${x.id}/unapprove`))}>Bỏ duyệt</Button>
               ) : (
                 x.can_edit && (
-                  <Button type="primary" size="large" disabled={!x.can_approve || act.isPending}
+                  <Button size="large" disabled={!x.can_approve || act.isPending}
                     onClick={() => run(() => api.post(`/api/queue/${x.id}/approve`))}>
                     Duyệt
                   </Button>
                 )
+              )}
+              {(x.can_edit || canCreate) && (
+                <Button type="primary" size="large" disabled={!canCreate || act.isPending} onClick={startCreate}>
+                  Tạo đơn
+                </Button>
               )}
             </div>
           </section>

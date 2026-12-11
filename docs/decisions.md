@@ -140,3 +140,31 @@ cùng lượt đã dùng. Không đủ tồn → không tạo, về Cần xem, g
 tồn (<tên>: cần X, còn Y)" (hiện ở cột Ghi chú và màn chi tiết). Giá/tồn đọc được ghi lại
 vào danh mục đã lưu để màn hình hiện số mới. Màn hình vẫn dùng danh mục đã lưu nên tồn có
 thể cũ; không sao vì tool 2 luôn kiểm tra lại. Danh mục chỉ tải cả khi chưa có.
+
+## 30. Danh sách loại trừ: sheet master, phân biệt theo tên + đơn vị (thay cho #3 phần "đổi thành variant")
+Danh sách loại trừ là tab **"Danh sách loại trừ"** (`sheets.exclusions_tab`) trong file sheet
+master `sheets.exclusions_id`, cột: No, SKU, Tên sản phẩm, Đơn vị, Lý do (không bắt buộc),
+Người thêm (mặc định "tool"), Ngày thêm. Tool tìm cột theo tiêu đề nên đổi thứ tự cột vẫn
+được; các tab khác của file (mô tả chung chung) không bị đụng tới. Một sản phẩm vanlieu165 bị
+loại khi **tên + đơn vị** trùng một dòng (không phân biệt hoa thường, khoảng trắng thừa);
+cùng tên khác đơn vị là sản phẩm khác. **Lý do:** khi in hóa đơn hay chuyển cho đơn vị khác
+chỉ có 2 thông tin này để xác định sản phẩm. Sheet là nguồn chính: màn "Loại trừ" thêm
+(chọn từ danh mục vanlieu165) / xóa thì ghi sheet trước rồi đọc lại; tool 1 và tool 2 đọc lại
+sheet mỗi lần chạy (đọc lỗi → dùng bản đã lưu, báo "Lưu ý"). Sau mỗi thay đổi, các dòng đang
+mở (Sẵn sàng / Cần xem) được đánh giá lại ngay. Không còn loại trừ theo món bachoavanlieu.
+
+## 31. Nút "Tự động điền" theo quy tắc trong file cấu hình (bổ sung #1)
+Quy tắc nằm ở `config/autofill_rules.yaml` (có trong git): thứ tự, bật/tắt, tham số. Mỗi
+**loại** quy tắc là code có test (ghép theo khớp, không theo nghĩa); muốn thêm loại mới thì
+sale mô tả, Claude phân tích và viết thêm. Không có màn sửa quy tắc. Bấm "Tự động điền" ở màn
+chi tiết: **giữ các món đang có**, còn thiếu tiền thì dùng quy tắc đầu tiên làm được việc, rồi
+xét tiếp phần còn thiếu với các quy tắc sau. Món thêm vào đơn có đơn gốc lưu ở
+`overrides.extra` (giữ qua các lần tải lại, xóa/sửa được); đơn không có đơn gốc thành "tự nhập
+món" (bấm "Bỏ tự nhập" để quay lại). Mỗi món ghi quy tắc đã thêm nó. Quy tắc mặc định
+`fill_amount`: sản phẩm vanlieu165 còn tồn (trừ phần đơn đã dùng), không bị loại trừ, giá chia
+hết `price_step`, mỗi sản phẩm một dòng, **ưu tiên ít dòng nhất** rồi tồn nhiều hơn, **không
+giới hạn số món/số lượng**. Không có tổ hợp khớp đúng → chọn tổng **gần nhất**; đơn vẫn báo
+"Tổng đơn lệch" nên không duyệt/tạo được cho tới khi sale sửa tay. Có món chưa ghép / bị loại
+trừ thì không điền (sửa trước). Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và
+sale xem lại rồi mới bấm **Tạo đơn** (nút mới ở màn chi tiết: duyệt nếu cần rồi chạy tool 2
+cho đúng dòng đó).

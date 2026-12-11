@@ -40,9 +40,12 @@ def evaluate(
     excluded_target_ids: Collection[int] = (),
     line_targets: Mapping[int, int] | None = None,
     line_prices: Mapping[int, int] | None = None,
+    extra_items: list[Mapping] | None = None,
 ) -> Draft:
     """line_targets / line_prices: per-order edits by position in order.lines; they win
-    over the mapping table and the vanlieu165 retail price (decisions #22, #25)."""
+    over the mapping table and the vanlieu165 retail price (decisions #22, #25).
+    extra_items: vanlieu165 items added after the order's own (auto-fill, #31), same
+    shape as typed-in items."""
     line_targets = line_targets or {}
     line_prices = line_prices or {}
     if link.source_order_id is None or order is None:
@@ -73,6 +76,8 @@ def evaluate(
             issues.append(Reason.EXCLUDED)
         price = line_prices.get(pos) if target is not None else None
         built.append((pos, src, target, issues, price))
+    for i, it in enumerate(extra_items or ()):
+        built.append(_typed(len(order.lines) + i, it, catalog, excluded_target_ids))
 
     extra = set()
     if order.return_status not in ("", "unreturned"):
@@ -89,26 +94,30 @@ def evaluate_manual(
 ) -> Draft:
     """Items typed in by the sale, no source order (decisions #28).
     items: [{"target_id": int, "quantity": str|number, "price": int|None}]."""
-    built = []
-    for pos, it in enumerate(items):
-        target = catalog.get(int(it["target_id"]))
-        qty = Decimal(str(it["quantity"]))
-        price = it.get("price")
-        issues = [] if target is not None else [Reason.UNMAPPED]
-        if target is not None and target.id in excluded_target_ids:
-            issues.append(Reason.EXCLUDED)
-        unit_price = price if price is not None else (target.price if target else 0)
-        src = SourceLine(
-            variant_id=0,
-            product_name=target.name if target else f"Sản phẩm #{it['target_id']} (ngừng bán?)",
-            variant_name="",
-            unit=target.unit if target else None,
-            quantity=qty,
-            price=unit_price,
-            line_amount=line_amount(qty, unit_price),
-        )
-        built.append((pos, src, target, issues, price))
+    built = [_typed(pos, it, catalog, excluded_target_ids) for pos, it in enumerate(items)]
     return _judge(line, built, None, candidate_ids, set())
+
+
+def _typed(pos: int, it: Mapping, catalog: Mapping[int, TargetVariant],
+           excluded_target_ids: Collection[int]) -> tuple:  # fmt: skip
+    """A vanlieu165 item given directly (typed in, or added by auto-fill)."""
+    target = catalog.get(int(it["target_id"]))
+    qty = Decimal(str(it["quantity"]))
+    price = it.get("price")
+    issues = [] if target is not None else [Reason.UNMAPPED]
+    if target is not None and target.id in excluded_target_ids:
+        issues.append(Reason.EXCLUDED)
+    unit_price = price if price is not None else (target.price if target else 0)
+    src = SourceLine(
+        variant_id=0,
+        product_name=target.name if target else f"Sản phẩm #{it['target_id']} (ngừng bán?)",
+        variant_name="",
+        unit=target.unit if target else None,
+        quantity=qty,
+        price=unit_price,
+        line_amount=line_amount(qty, unit_price),
+    )
+    return (pos, src, target, issues, price)
 
 
 def _judge(line, built, source_order_id, candidate_ids, extra: set) -> Draft:
@@ -184,5 +193,6 @@ def evaluate_entry(
         line, link, order, lookup, catalog, excluded_source_ids, excluded_target_ids,
         _int_keys(ov.get("targets")) if same else None,
         _int_keys(ov.get("prices")) if same else None,
+        ov.get("extra") if same else None,
     )  # fmt: skip
 

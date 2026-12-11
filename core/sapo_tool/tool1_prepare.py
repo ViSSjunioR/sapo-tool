@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from . import repo
 from .config import Settings
+from .exclusions import excluded_target_ids
 from .linker import link
 from .models import (
     REASON_LABELS,
@@ -86,6 +87,7 @@ class PrepareSummary:
     dry_run: bool = False
     mode: str = "all"
     sheet_read_at: datetime | None = None  # mode "orders": when the stored statement was read
+    warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -109,6 +111,7 @@ class PrepareSummary:
             "catalog_refreshed": self.catalog_refreshed,
             "dry_run": self.dry_run,
             "mode": self.mode,
+            "warnings": self.warnings,
         }
 
     def format_vi(self) -> str:
@@ -151,6 +154,7 @@ class PrepareSummary:
             out.append(f"Món chưa ghép sang vanlieu165: {len(self.unmapped)} món khác nhau")
         for p in self.problems:
             out.append(f"  Sheet dòng {p.row}: {p.message}")
+        out.extend(f"Lưu ý: {w}" for w in self.warnings)
         return "\n".join(out)
 
 
@@ -221,7 +225,7 @@ def run_prepare(
     todo = [x for x in lines if x.key not in locked_keys]
     summary.locked = len(lines) - len(todo)
     lookup = repo.mapping_lookup(session)
-    ex_src, ex_tgt = repo.excluded_ids(session)
+    ex_tgt = excluded_target_ids(session, targets)
 
     # A source order the sale picked for a line stays with that line (decisions #25),
     # as long as it is still free.
@@ -257,7 +261,7 @@ def run_prepare(
         order = by_id.get(lk.source_order_id) if lk.source_order_id else None
         if ov.get("manual") is not None:
             order = None
-        draft = evaluate_entry(line, lk, order, ov, lookup, targets, ex_src, ex_tgt)
+        draft = evaluate_entry(line, lk, order, ov, lookup, targets, (), ex_tgt)
         if line.sheet_status in manual_values:
             draft = replace(draft, status=QueueStatus.MANUAL, reasons=())
         repo.save_draft(session, draft, order.code if order else None)
@@ -346,6 +350,13 @@ def prepare(
                 session, env.db_path, vn_date_of(now),
                 settings.storage.keep_days, settings.storage.backups_keep,
             )  # fmt: skip
+    # Exclusions first, so every line is judged against the current list (#30).
+    from .exclusions import refresh as refresh_exclusions
+
+    warning = None if dry_run else refresh_exclusions(
+        Session, settings, env.google_service_account_file, now
+    )
+
     def run(fetch_orders, targets, refreshed):
         with Session() as session:
             summary = run_prepare(
@@ -354,6 +365,7 @@ def prepare(
             )  # fmt: skip
             summary.catalog_refreshed = refreshed
             summary.dry_run = dry_run
+            summary.warnings = [warning] if warning else []
             if dry_run:
                 session.rollback()
             else:
