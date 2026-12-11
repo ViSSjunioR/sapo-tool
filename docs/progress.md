@@ -49,6 +49,10 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-11: Claude duyệt hết món chưa ghép của 1.719 đơn gốc đã lưu (17 lô): bảng ánh xạ
+  auto 629 / rule 56 / hold 833. Dòng hàng đơn CK đã ghép 37% → 49%, đơn ghép đủ 9% → 15%.
+  Phần còn lại chủ yếu là `hold` (đuôi dài: hàng vanlieu165 không bán — thuốc lá, thạch Long
+  Hải, bánh mì Tâm Long, đồ chơi, văn phòng phẩm…, hoặc khác cỡ/vị) — sale ghép tay nếu có.
 - 2026-12-11: Tự động điền đổi sản phẩm giữa các đơn (ưu tiên món ít dùng 7 ngày, ngẫu nhiên
   khi ngang nhau). Mô phỏng 13 dòng ngày 11-12: chỉ còn món bù lẻ 1–2k lặp lại. 160 test.
 - 2026-12-11: Tự động điền không còn từ chối khi đơn có món chưa ghép/loại trừ: bỏ các món
