@@ -178,6 +178,8 @@ export type Mapping = {
   label: string
   target_variant_id: number | null
   target_name: string | null
+  target_ids: number[]
+  target_names: string[]
   by: string | null
   at: string | null
   done: boolean

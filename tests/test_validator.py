@@ -116,3 +116,32 @@ def test_returned_source_order_needs_review():
     o = replace(order(1, "08-12-2026 09:50:00", 78000, (sline(11, "3"),)), return_status="partial")
     d = run(o, {11: 101}, {101: target(101, 26000)})
     assert d.reasons == (Reason.SOURCE_RETURNED,)
+
+
+def test_group_mapping_picks_a_product_whose_stock_covers():
+    # Item mapped to 3 colors (decisions #32): 101 is short, 102 and 103 cover 3,
+    # 103 has more stock; each keeps its own price.
+    o = order(1, "08-12-2026 09:50:00", 78000, (sline(11, "3", 25000),))
+    cat = {
+        101: target(101, 26000, available="2"),
+        102: target(102, 26000, available="5"),
+        103: target(103, 26000, available="9"),
+    }
+    d = run(o, {11: (101, 102, 103)}, cat)
+    assert d.lines[0].target.id == 103
+    assert d.status == QueueStatus.READY
+
+
+def test_group_mapping_none_covers_takes_most_stock_and_flags_it():
+    o = order(1, "08-12-2026 09:50:00", 78000, (sline(11, "3", 25000),))
+    cat = {101: target(101, 26000, available="1"), 102: target(102, 26000, available="2")}
+    d = run(o, {11: (101, 102)}, cat)
+    assert d.lines[0].target.id == 102
+    assert d.reasons == (Reason.OUT_OF_STOCK,)
+
+
+def test_sale_pick_for_the_order_wins_over_group():
+    o = order(1, "08-12-2026 09:50:00", 78000, (sline(11, "3", 25000),))
+    cat = {101: target(101, 26000, available="1"), 102: target(102, 26000, available="9")}
+    d = run(o, {11: (101, 102)}, cat, line_targets={0: 101})
+    assert d.lines[0].target.id == 101

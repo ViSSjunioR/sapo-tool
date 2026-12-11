@@ -121,3 +121,20 @@ def test_auto_pick_refuses_unclear_cases():
 def test_covers_ignores_packaging_and_sizes():
     assert covers("Bột canh I-ốt Hải châu gói 180g", "Bột canh i ốt Hải Châu 180g")
     assert not covers("Thuốc lá sài gòn xanh", "Thuốc lá Sài Gòn Silver")
+
+
+def test_group_mapping_lookup_and_history(tmp_path):
+    from sapo_tool import repo
+    from sapo_tool.db import MappingHistory
+
+    with make_session_factory(make_engine(tmp_path / "a.db"))() as s:
+        repo.set_mapping(s, 7, 70, "confirmed", "sale01", target_ids=[71, 70, 72, 71])
+        s.flush()
+        assert s.get(NameMapping, 7).target_ids == [70, 71, 72]
+        assert mapping_lookup(s)(7) == (70, 71, 72)
+        # Same main product, smaller group: still a change, logged.
+        repo.set_mapping(s, 7, 70, "confirmed", "sale01", target_ids=[70])
+        s.flush()
+        assert s.get(NameMapping, 7).target_ids is None
+        assert mapping_lookup(s)(7) == 70
+        assert s.query(MappingHistory).filter_by(source_variant_id=7).count() == 2

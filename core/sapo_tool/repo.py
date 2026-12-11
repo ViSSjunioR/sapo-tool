@@ -298,14 +298,15 @@ def save_draft(session: Session, draft: Draft, source_order_code: str | None) ->
 
 
 def mapping_lookup(session: Session) -> MappingLookup:
-    """Snapshot of usable mappings (auto or confirmed, never rejected)."""
-    table = dict(
-        session.execute(
-            select(NameMapping.source_variant_id, NameMapping.target_variant_id).where(
-                NameMapping.status.in_(USABLE_MAPPING_STATUSES)
-            )
-        ).all()
-    )
+    """Snapshot of usable mappings (auto or confirmed, never rejected); a group mapping
+    (decisions #32) gives a tuple of target ids."""
+    table: dict[int, int | tuple[int, ...]] = {}
+    for sid, tid, group in session.execute(
+        select(
+            NameMapping.source_variant_id, NameMapping.target_variant_id, NameMapping.target_ids
+        ).where(NameMapping.status.in_(USABLE_MAPPING_STATUSES))
+    ):
+        table[sid] = tuple(int(i) for i in group) if group and len(group) > 1 else tid
     return table.get
 
 
@@ -317,21 +318,27 @@ def set_mapping(
     by: str,
     source_name: str | None = None,
     target_name: str | None = None,
+    target_ids: list[int] | None = None,
 ) -> NameMapping:
-    """Create or change one mapping and log the change in mapping_history."""
+    """Create or change one mapping and log the change in mapping_history.
+    target_ids: a group of vanlieu165 products (decisions #32), target_id first."""
+    group = [target_id, *(i for i in dict.fromkeys(target_ids or ()) if i != target_id)]
+    group_val = group if len(group) > 1 else None
     row = session.get(NameMapping, source_id)
     old = (row.target_variant_id, row.status) if row is not None else (None, None)
+    group_changed = row is not None and (row.target_ids or None) != group_val
     if row is None:
         row = NameMapping(source_variant_id=source_id)
         session.add(row)
     row.target_variant_id = target_id
+    row.target_ids = group_val
     row.status = status
     row.target_name = target_name
     if source_name:
         row.source_name = source_name
     row.by = by
     row.at = utcnow()
-    if old != (target_id, status):
+    if old != (target_id, status) or group_changed:
         session.add(
             MappingHistory(
                 source_variant_id=source_id,

@@ -101,6 +101,7 @@ def export_mappings(session: Session) -> dict:
             {
                 "source_variant_id": r.source_variant_id,
                 "target_variant_id": r.target_variant_id,
+                "target_ids": r.target_ids,
                 "status": r.status,
                 "source_name": r.source_name,
                 "target_name": r.target_name,
@@ -120,16 +121,20 @@ def import_mappings(session: Session, data: dict, by: str = "import") -> dict[st
     counts = {"changed": 0, "same": 0, "kept_confirmed": 0}
     for m in data["mappings"]:
         sid, tid, status = int(m["source_variant_id"]), int(m["target_variant_id"]), m["status"]
+        group = m.get("target_ids") or None
         row = session.get(NameMapping, sid)
-        if row is not None and (row.target_variant_id, row.status) == (tid, status):
+        if row is not None and (row.target_variant_id, row.status, row.target_ids or None) == (
+            tid, status, group
+        ):
             counts["same"] += 1
             continue
         if row is not None and row.status == "confirmed" and status != "confirmed":
             counts["kept_confirmed"] += 1
             continue
         repo.set_mapping(
-            session, sid, tid, status, m.get("by") or by, m.get("source_name"), m.get("target_name")
-        )
+            session, sid, tid, status, m.get("by") or by, m.get("source_name"),
+            m.get("target_name"), group,
+        )  # fmt: skip
         counts["changed"] += 1
     session.flush()
     return counts

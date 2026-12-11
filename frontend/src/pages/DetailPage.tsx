@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Input, InputNumber, Modal, Select, Spin, Table, Tag } from 'antd'
+import { Alert, App, Button, Checkbox, Input, InputNumber, Modal, Select, Spin, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -78,6 +78,8 @@ export function ProductList(props: {
   query: string
   selected: number | null
   onPick: (p: Product) => void
+  /** Several picks (mapping screen, decisions #32): ids shown with a ticked checkbox. */
+  checked?: number[]
 }) {
   const q = useDebounced(props.query.trim())
   const list = useQuery({
@@ -98,8 +100,10 @@ export function ProductList(props: {
       {list.data.map((p) => {
         const h = hintOf(p, props.price)
         return (
-          <button key={p.id} className={`pick ${props.selected === p.id ? 'on' : ''}`} onClick={() => props.onPick(p)}>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+          <button key={p.id} className={`pick ${props.selected === p.id || props.checked?.includes(p.id) ? 'on' : ''}`}
+            onClick={() => props.onPick(p)} style={props.checked ? { justifyContent: 'flex-start', gap: 10 } : undefined}>
+            {props.checked && <Checkbox checked={props.checked.includes(p.id)} style={{ pointerEvents: 'none' }} />}
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 }}>
               <span className="name">{p.name}</span>
               <span className="muted small">
                 {p.unit ?? '—'} · {vnd(p.price)} · tồn {p.stock === null ? '—' : p.stock.toLocaleString('vi-VN')}

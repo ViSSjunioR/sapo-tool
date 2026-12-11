@@ -8,7 +8,7 @@ variant, and the total at vanlieu165 retail prices equals the statement amount.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from decimal import Decimal
 
 from .models import (
@@ -24,8 +24,9 @@ from .models import (
 )
 from .money import line_amount
 
-# Source variant id -> target variant id, or None when not mapped yet.
-MappingLookup = Callable[[int], int | None]
+# Source variant id -> target variant id (or a group of them, decisions #32), or None
+# when not mapped yet.
+MappingLookup = Callable[[int], int | Sequence[int] | None]
 
 _REASON_ORDER = list(Reason)
 
@@ -70,8 +71,10 @@ def evaluate(
         if pos in dropped:
             continue
         issues: list[Reason] = []
-        target_id = line_targets.get(pos, lookup(src.variant_id))
-        target = catalog.get(target_id) if target_id is not None else None
+        if pos in line_targets:
+            target = catalog.get(line_targets[pos])
+        else:
+            target = pick_from_group(lookup(src.variant_id), src.quantity, catalog)
         if target is None:
             issues.append(Reason.UNMAPPED)
         if src.variant_id in excluded_source_ids or (
@@ -87,6 +90,28 @@ def evaluate(
     if order.return_status not in ("", "unreturned"):
         extra.add(Reason.SOURCE_RETURNED)  # decisions #20
     return _judge(line, built, order.id, link.candidate_ids, extra)
+
+
+def pick_from_group(
+    got: int | Sequence[int] | None, quantity: Decimal, catalog: Mapping[int, TargetVariant]
+) -> TargetVariant | None:
+    """One vanlieu165 product for an item mapped to a group (decisions #32): one whose
+    stock covers the quantity, the one with the most stock among them; when none does,
+    the one with the most stock. Deterministic, so re-judging gives the same pick."""
+    if got is None:
+        return None
+    ids = (got,) if isinstance(got, int) else tuple(got)
+    group = [catalog[i] for i in ids if i in catalog]
+    if not group:
+        return None
+    if len(group) == 1:
+        return group[0]
+
+    def stock(t: TargetVariant) -> Decimal:
+        return t.stock_available / t.stock_factor if t.stock_factor else Decimal(0)
+
+    covers = [t for t in group if quantity * t.stock_factor <= t.stock_available]
+    return max(covers or group, key=stock)
 
 
 def evaluate_manual(

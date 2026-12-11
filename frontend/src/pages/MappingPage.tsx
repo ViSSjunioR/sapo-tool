@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Input, Spin, Table } from 'antd'
+import { Alert, App, Button, Input, Spin, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
 import { SapoLoginButton, sessionExpired } from '../components/SapoLogin'
@@ -42,7 +42,8 @@ export default function MappingPage() {
   const [limit, setLimit] = useState(50)
   const [sel, setSel] = useState<MappingItem | null>(null)
   const [rightQ, setRightQ] = useState('')
-  const [pick, setPick] = useState<Product | null>(null)
+  // Ticked vanlieu165 products; the first is the main one (decisions #32).
+  const [picks, setPicks] = useState<{ id: number; name: string; unit?: string | null }[]>([])
   const lq = useDebounced(leftQ.trim())
 
   const items = useQuery({
@@ -61,14 +62,18 @@ export default function MappingPage() {
     if (!sel && list.length) setSel(list[0])
   }, [items.data, sel])
   useEffect(() => {
-    setPick(null)
+    const m = sel?.mapping
+    setPicks(m?.done && m.target_ids.length ? m.target_ids.map((id, i) => ({ id, name: m.target_names[i] })) : [])
     setRightQ('')
-  }, [sel?.id])
+  }, [sel?.id])  // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (p: Product) =>
+    setPicks((cur) => (cur.some((x) => x.id === p.id) ? cur.filter((x) => x.id !== p.id) : [...cur, { id: p.id, name: p.name, unit: p.unit }]))
+  const units = new Set(picks.filter((p) => p.unit !== undefined).map((p) => (p.unit ?? '').trim().toLowerCase()))
 
   const save = useMutation({
-    mutationFn: (target: number) =>
+    mutationFn: (ids: number[]) =>
       api.post<{ revalidated: number }>('/api/mappings', {
-        source_variant_id: sel!.id, target_variant_id: target, source_name: sel!.name,
+        source_variant_id: sel!.id, target_variant_id: ids[0] ?? 0, target_variant_ids: ids, source_name: sel!.name,
       }),
     onSuccess: (r) => {
       const list = items.data?.items ?? []
@@ -184,8 +189,12 @@ export default function MappingPage() {
                     <span className="muted small">
                       {it.unit ?? '—'} · {vnd(it.price)} · {it.orders ? `${it.orders} đơn` : 'chưa có trong đơn gần đây'}
                     </span>
-                    {it.mapping?.done && it.mapping.target_name && (
-                      <span className="small ok">→ {it.mapping.target_name} <span className="muted">({it.mapping.label})</span></span>
+                    {it.mapping?.done && it.mapping.target_names.length > 0 && (
+                      <span className="small ok">
+                        → {it.mapping.target_names.join(' · ')}
+                        {it.mapping.target_names.length > 1 && ` (${it.mapping.target_names.length} món)`}{' '}
+                        <span className="muted">({it.mapping.label})</span>
+                      </span>
                     )}
                   </span>
                   {chip(it)}
@@ -204,12 +213,14 @@ export default function MappingPage() {
               <h2>vanlieu165 <span className="muted" style={{ fontWeight: 400 }}>(nơi tạo đơn)</span></h2>
               <Input.Search allowClear placeholder="Gõ để tìm sản phẩm khác" value={rightQ} onChange={(e) => setRightQ(e.target.value)} />
               <span className="small muted">
-                Để trống: gợi ý theo tên, quy cách, đơn vị và giá của món đang chọn.
+                Để trống: gợi ý theo tên, quy cách, đơn vị và giá của món đang chọn. Tích nhiều ô nếu
+                bên vanlieu165 chia món này theo màu/vị (cùng món, cùng đơn vị) — khi tạo đơn tool lấy
+                món còn đủ tồn kho, nhiều tồn nhất.
               </span>
             </div>
             {sel ? (
               <ProductList name={sel.name} unit={sel.unit} price={sel.price} query={rightQ}
-                selected={pick?.id ?? sel.mapping?.target_variant_id ?? null} onPick={setPick} />
+                selected={null} checked={picks.map((p) => p.id)} onPick={toggle} />
             ) : (
               <div className="muted" style={{ padding: 16 }}>Chọn một món ở cột trái.</div>
             )}
@@ -226,15 +237,23 @@ export default function MappingPage() {
 
       <div className="bottom-bar">
         <div className="inner">
-          <div className="row" style={{ fontSize: 14, minWidth: 0 }}>
+          <div className="row" style={{ fontSize: 14, minWidth: 0, flexWrap: 'wrap', gap: 6 }}>
             <strong>{sel?.name ?? 'Chọn món bachoavanlieu ở cột trái'}</strong>
             <span className="muted" aria-hidden>↔</span>
-            <strong className={pick ? '' : 'muted'}>{pick?.name ?? 'Chọn sản phẩm vanlieu165 ở cột phải'}</strong>
+            {picks.length === 0 && <strong className="muted">Tích sản phẩm vanlieu165 ở cột phải (được chọn nhiều)</strong>}
+            {picks.map((p) => (
+              <Tag key={p.id} closable color="green" style={{ marginInlineEnd: 0 }}
+                onClose={(e) => { e.preventDefault(); setPicks((cur) => cur.filter((x) => x.id !== p.id)) }}>
+                {p.name}
+              </Tag>
+            ))}
+            {units.size > 1 && <span className="small warn">Các món đã tích khác đơn vị — kiểm tra lại.</span>}
           </div>
           <div className="row">
-            <Button disabled={!sel || save.isPending} onClick={() => save.mutate(0)}>Không có bên 165</Button>
-            <Button type="primary" size="large" disabled={!sel || !pick} loading={save.isPending} onClick={() => save.mutate(pick!.id)}>
-              Ghép
+            <Button disabled={!sel || save.isPending} onClick={() => save.mutate([])}>Không có bên 165</Button>
+            <Button type="primary" size="large" disabled={!sel || !picks.length} loading={save.isPending}
+              onClick={() => save.mutate(picks.map((p) => p.id))}>
+              Ghép{picks.length > 1 ? ` (${picks.length} món)` : ''}
             </Button>
           </div>
         </div>

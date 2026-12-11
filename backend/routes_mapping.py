@@ -29,14 +29,26 @@ STATUS_LABELS = {
 }
 
 
-def _mapping(m: NameMapping | None) -> dict | None:
+def _mapping(m: NameMapping | None, targets: dict | None = None) -> dict | None:
     if m is None:
         return None
+    ids = list(m.target_ids or ([m.target_variant_id] if m.target_variant_id else []))
+    names = [targets[i].name if targets and i in targets else None for i in ids]
+    if names and names[0] is None:
+        names[0] = m.target_name
     return {
         "status": m.status, "label": STATUS_LABELS.get(m.status, m.status),
         "target_variant_id": m.target_variant_id or None, "target_name": m.target_name,
+        "target_ids": ids, "target_names": [n or f"#{i}" for i, n in zip(ids, names)],
         "by": m.by, "at": _iso(m.at), "done": m.status in DONE,
     }  # fmt: skip
+
+
+def _targets_or_empty(st: AppState) -> dict:
+    try:
+        return st.catalogs.targets()
+    except CatalogMissing:
+        return {}
 
 
 def _items(s: Session) -> list[SourceItem]:
@@ -79,6 +91,7 @@ def items(
         return filter == "all" or (filter == "done") == done
 
     picked = [it for it in pool if keep(it)]
+    targets = _targets_or_empty(st)
     return {
         "counts": counts,
         "total": len(picked),
@@ -91,7 +104,7 @@ def items(
                 "unit": it.unit,
                 "price": it.price,
                 "orders": it.orders,
-                "mapping": _mapping(maps.get(it.variant_id)),
+                "mapping": _mapping(maps.get(it.variant_id), targets),
             }
             for it in picked[offset : offset + min(limit, 200)]
         ],
@@ -126,6 +139,8 @@ def suggest(
 class MappingIn(BaseModel):
     source_variant_id: int
     target_variant_id: int  # 0 = no such product at vanlieu165
+    # Several vanlieu165 products for one item (decisions #32); target_variant_id first.
+    target_variant_ids: list[int] | None = None
     source_name: str | None = None
 
 
@@ -137,17 +152,21 @@ def save_mapping(
     u: User = Depends(current_user),
 ):
     targets = st.catalogs.targets()
-    tid = body.target_variant_id
-    if tid and tid not in targets:
+    ids = [i for i in dict.fromkeys(body.target_variant_ids or ()) if i]
+    tid = body.target_variant_id or (ids[0] if ids else 0)
+    if tid and tid not in ids:
+        ids.insert(0, tid)
+    missing = [i for i in ids if i not in targets]
+    if missing:
         raise HTTPException(400, "Sản phẩm vanlieu165 không có trong danh mục (hoặc ngừng bán).")
     m = repo.set_mapping(
         s, body.source_variant_id, tid, "confirmed" if tid else "no_match", u.username,
-        body.source_name, targets[tid].name if tid else None,
+        body.source_name, targets[tid].name if tid else None, ids,
     )  # fmt: skip
     s.flush()
     n = review.revalidate_with_item(s, body.source_variant_id, targets)
     s.commit()
-    return {"mapping": _mapping(m), "revalidated": n}
+    return {"mapping": _mapping(m, targets), "revalidated": n}
 
 
 @router.delete("/mappings/{source_variant_id}")
@@ -183,10 +202,7 @@ def recent(
             )
         )
     }
-    try:
-        targets = st.catalogs.targets()
-    except CatalogMissing:
-        targets = {}
+    targets = _targets_or_empty(st)
     names = {it.variant_id: it.name for it in _items(s)}
 
     def tname(tid):
@@ -204,6 +220,6 @@ def recent(
             or f"#{h.source_variant_id}",
             "old": {"status": h.old_status, "target_name": tname(h.old_target_variant_id)},
             "new": {"status": h.new_status, "target_name": tname(h.new_target_variant_id)},
-            "current": _mapping(m), "by": h.by, "at": _iso(h.at),
+            "current": _mapping(m, targets), "by": h.by, "at": _iso(h.at),
         })  # fmt: skip
     return out

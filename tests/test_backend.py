@@ -164,6 +164,13 @@ def test_fetch_review_approve_flow(client):
     assert d["status"] == "ready"
     recent = client.get("/api/mappings/recent").json()
     assert recent[0]["new"]["target_name"] == "Bánh gạo One One 150g" and recent[0]["by"] == "sale01"
+    # Several vanlieu165 products for one item (decisions #32).
+    r = client.post("/api/mappings", json={"source_variant_id": 12, "target_variant_id": 102,
+                                           "target_variant_ids": [102, 101]}).json()  # fmt: skip
+    assert r["mapping"]["target_ids"] == [102, 101] and len(r["mapping"]["target_names"]) == 2
+    # The group pick (most stock) has its own price, so the order may need a look.
+    d = client.get(f"/api/queue/{b['queue_id']}").json()
+    assert d["lines"][0]["target_variant_id"] in (101, 102)
     assert client.delete("/api/mappings/12").json()["revalidated"] == 1
     assert client.get(f"/api/queue/{b['queue_id']}").json()["status"] == "needs_review"
 

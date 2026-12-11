@@ -170,6 +170,9 @@ class NameMapping(Base):
 
     source_variant_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     target_variant_id: Mapped[int] = mapped_column(Integer)  # 0 when status = no_match
+    # One item, several vanlieu165 products (decisions #32): all of them, first = the
+    # main one (target_variant_id). None for a plain 1-1 mapping.
+    target_ids: Mapped[list | None] = mapped_column(JSON)
     source_name: Mapped[str | None] = mapped_column(Text)
     target_name: Mapped[str | None] = mapped_column(Text)
     confidence: Mapped[float | None] = mapped_column(Float)

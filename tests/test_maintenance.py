@@ -79,13 +79,15 @@ def test_set_and_remove_mapping_write_history(session):
 
 def test_export_import_roundtrip_keeps_confirmed(session, tmp_path):
     repo.set_mapping(session, 1, 10, "confirmed", "sale01", "A", "X")
-    repo.set_mapping(session, 2, 20, "auto", "claude")
+    repo.set_mapping(session, 2, 20, "auto", "claude", target_ids=[20, 21])
     data = export_mappings(session)
     other = make_session_factory(make_engine(tmp_path / "b.db"))()
     repo.set_mapping(other, 1, 11, "confirmed", "sale02")
     counts = import_mappings(other, data)
     assert counts == {"changed": 2, "same": 0, "kept_confirmed": 0}
     assert other.get(NameMapping, 1).target_variant_id == 10
+    assert other.get(NameMapping, 2).target_ids == [20, 21]
+    assert import_mappings(other, data)["same"] == 2
     data["mappings"][0]["status"] = "auto"
     repo.set_mapping(other, 1, 12, "confirmed", "sale02")
     assert import_mappings(other, data)["kept_confirmed"] == 1

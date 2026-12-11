@@ -179,3 +179,13 @@ không được dùng: quy tắc theo đơn gốc bỏ qua nó; dòng đang gắ
 món và điền mới toàn bộ. Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và
 sale xem lại rồi mới bấm **Tạo đơn** (nút mới ở màn chi tiết: duyệt nếu cần rồi chạy tool 2
 cho đúng dòng đó).
+
+## 32. Một món bachoavanlieu ghép với nhiều món vanlieu165 (bổ sung #21, #22)
+bachoavanlieu bán gộp (vd. "Thạch Long Hải cốc"), vanlieu165 chia theo màu/vị. Ở màn
+Bảng ánh xạ sale tích nhiều ô; điều kiện: cùng món, cùng đơn vị (màn hình nhắc nếu khác đơn
+vị); giá được khác nhau — mỗi món lấy giá riêng của nó, lệch tiền thì đơn cần xem như thường.
+Lưu ở `name_mappings.target_ids` (món đầu = `target_variant_id`; ghép 1-1 để trống). Khi
+tạo/kiểm tra đơn, mỗi dòng chọn 1 món trong nhóm: món tồn kho đủ cho số lượng, nhiều tồn nhất;
+không món nào đủ thì lấy món nhiều tồn nhất và báo hết hàng. Chọn cố định (không ngẫu nhiên)
+để kiểm tra lại cho cùng kết quả. Không chia một dòng ra nhiều màu; sale đổi màu cho từng đơn
+ở màn chi tiết như cũ.
