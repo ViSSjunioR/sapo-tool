@@ -451,6 +451,7 @@ export default function DetailPage() {
                     <>
                       <Button type="primary" ghost onClick={() => run(() => api.post(`/api/queue/${x.id}/autofill`))}>
                         Tự động điền</Button>
+                      {x.source_order_id && <Button onClick={() => setAdding(true)}>+ Thêm sản phẩm</Button>}
                       <Button type="link" onClick={() => saveItems([])}>Tự nhập món</Button>
                     </>
                   )}
@@ -599,7 +600,8 @@ export default function DetailPage() {
         onClose={() => setAdding(false)}
         onPick={(p) => {
           setAdding(false)
-          saveItems([...items, { target_id: p.id, quantity: '1', price: null }])
+          if (x.manual) saveItems([...items, { target_id: p.id, quantity: '1', price: null }])
+          else saveExtra([...x.extra_items, { target_id: p.id, quantity: '1', price: null }])
         }}
       />
       <PickProductModal
