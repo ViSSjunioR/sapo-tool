@@ -19,7 +19,13 @@ class Busy(Exception):
 
 
 class Jobs:
-    def __init__(self, user_errors: tuple[type[Exception], ...] = ()):
+    def __init__(
+        self,
+        user_errors: tuple[type[Exception], ...] = (),
+        guard: Callable[[], str | None] | None = None,
+    ):
+        """guard() -> reason not to start a job now (e.g. the Sapo login window is open)."""
+        self._guard = guard
         self._lock = threading.Lock()
         self._job: dict | None = None
         self._user_errors = user_errors
@@ -30,6 +36,9 @@ class Jobs:
             return dict(self._job) if self._job else None
 
     def start(self, kind: str, label: str, by: str, fn: JobFn, wait: bool = False) -> dict:
+        why = self._guard() if self._guard else None
+        if why:
+            raise Busy(why)
         with self._lock:
             if self._job and self._job["state"] == "running":
                 raise Busy(f"Đang chạy: {self._job['label']} (do {self._job['by']}). Đợi xong rồi thử lại.")
@@ -51,7 +60,10 @@ class Jobs:
             message, details = fn()
             state = "done"
         except self._user_errors as exc:
-            message, details, state = str(exc), None, "error"
+            from sapo_tool.sapo_client import SessionExpired
+
+            details = {"session_expired": True} if isinstance(exc, SessionExpired) else None
+            message, state = str(exc), "error"
         except Exception as exc:
             log.exception("job failed")
             message = f"Lỗi không mong đợi ({type(exc).__name__}): {exc}. Xem data/logs/backend.log."

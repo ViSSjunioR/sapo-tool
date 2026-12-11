@@ -287,3 +287,56 @@ def test_autofill_button_and_extra_items(client):
     d = client.post(f"/api/queue/{qid}/autofill").json()
     assert d["total"] == 30000 and d["status"] == "ready"
     assert d["lines"][0]["kind"] == "manual" and d["lines"][0]["rule"]
+
+
+class _Proc:
+    def __init__(self, alive=True):
+        self.alive = alive
+
+    def poll(self):
+        return None if self.alive else 0
+
+
+def test_sapo_login_window_blocks_jobs_until_closed():
+    from backend.jobs import Busy, Jobs
+    from backend.sapo_login import SapoLogin
+
+    procs = []
+
+    def open_window():
+        procs.append(_Proc())
+        return procs[-1]
+
+    login = SapoLogin(open_window, settle_seconds=0)
+    jobs = Jobs(guard=login.guard)
+    assert login.status() == {"state": "none"}
+    assert login.start() == {"state": "open"}
+    assert login.start() == {"state": "open"} and len(procs) == 1  # not opened twice
+    with pytest.raises(Busy, match="ĐÓNG HẲN"):
+        jobs.start("fetch", "x", "sale01", lambda: ("ok", {}), wait=True)
+    procs[0].alive = False  # the person closed Chrome
+    assert login.status() == {"state": "closed"}
+    assert jobs.start("fetch", "x", "sale01", lambda: ("ok", {}), wait=True)["state"] == "running"
+
+    # Chrome exits at once: a window on this profile is open somewhere already.
+    quick = SapoLogin(lambda: _Proc(alive=False), settle_seconds=0)
+    assert quick.start() == {"state": "failed"}
+
+
+def test_session_expired_job_is_flagged():
+    import time
+
+    from backend.jobs import Jobs
+    from sapo_tool.sapo_client import SessionExpired
+
+    def fail():
+        raise SessionExpired("[vanlieu165] Hết phiên đăng nhập Sapo.")
+
+    jobs = Jobs(user_errors=(SessionExpired,))
+    jobs.start("fetch", "x", "sale01", fail, wait=True)
+    for _ in range(50):
+        if jobs.status()["state"] != "running":
+            break
+        time.sleep(0.01)
+    st = jobs.status()
+    assert st["state"] == "error" and st["details"] == {"session_expired": True}

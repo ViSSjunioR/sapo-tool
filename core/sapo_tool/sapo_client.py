@@ -34,6 +34,13 @@ class SessionExpired(SapoError):
     pass
 
 
+# Shown after "Hết phiên đăng nhập Sapo": the UI has a button that opens the login window.
+LOGIN_HINT = (
+    "Bấm nút \"Đăng nhập Sapo\" trên giao diện "
+    "(hoặc chạy: python -m sapo_tool.sapo_client --login)"
+)
+
+
 class BadResponse(SapoError):
     pass
 
@@ -114,7 +121,7 @@ class SapoStore:
             if resp.status in (401, 403) or _looks_like_login(resp.url):
                 raise SessionExpired(
                     f"[{self.name}] Hết phiên đăng nhập Sapo. "
-                    "Chạy: python -m sapo_tool.sapo_client --login"
+                    + LOGIN_HINT
                 )
             if resp.status in _RETRY_STATUSES and attempt < self._max_retries:
                 self._sleep(2**attempt)
@@ -125,7 +132,7 @@ class SapoStore:
                 # Sapo serves the HTML login page with 200 when the session is gone.
                 raise SessionExpired(
                     f"[{self.name}] {path} không trả JSON (có thể đã hết phiên). "
-                    "Chạy: python -m sapo_tool.sapo_client --login"
+                    + LOGIN_HINT
                 )
             try:
                 data = json.loads(resp.text)
@@ -152,7 +159,7 @@ class SapoStore:
         if resp.status in (401, 403) or _looks_like_login(resp.url):
             raise SessionExpired(
                 f"[{self.name}] Hết phiên đăng nhập Sapo. "
-                "Chạy: python -m sapo_tool.sapo_client --login"
+                + LOGIN_HINT
             )
         data = None
         if "json" in resp.content_type.lower():
@@ -305,19 +312,27 @@ def find_chrome() -> Path:
     raise SapoError("Không tìm thấy Google Chrome trên máy. Hãy cài Chrome.")
 
 
-def _login(settings: Settings, profile_dir: Path) -> None:
-    """Open an ordinary Chrome window on the tool profile; a person logs in by hand."""
+def open_login_window(settings: Settings, profile_dir: Path) -> subprocess.Popen:
+    """Open an ordinary Chrome window on the tool profile at both stores' admin pages;
+    a person logs in by hand, then closes the window to save the session. Returns at
+    once (the UI watches the process)."""
     profile_dir.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.Popen(
+    return subprocess.Popen(
         [
             str(find_chrome()),
             f"--user-data-dir={profile_dir}",
             "--no-first-run",
             "--no-default-browser-check",
+            "--new-window",
             settings.stores.source.base_url + "/admin",
             settings.stores.target.base_url + "/admin",
         ]
     )
+
+
+def _login(settings: Settings, profile_dir: Path) -> None:
+    """Open an ordinary Chrome window on the tool profile; a person logs in by hand."""
+    proc = open_login_window(settings, profile_dir)
     print("Đã mở Chrome (hồ sơ riêng của tool). Đăng nhập cả 2 cửa hàng Sapo,")
     print("rồi ĐÓNG HẲN cửa sổ Chrome đó để lưu phiên. Đang chờ...")
     started = time.monotonic()

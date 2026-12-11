@@ -25,6 +25,7 @@ from sapo_tool.tool1_prepare import PrepareError
 from . import routes_exclusions, routes_mapping, routes_queue
 from .auth import session_secret, verify_password
 from .jobs import Busy, Jobs
+from .sapo_login import SapoLogin
 from .state import AppState, CatalogMissing, Catalogs
 
 
@@ -52,6 +53,7 @@ def create_app(
     refresh_catalog=None,
     create=None,
     exclusion_sheet=None,
+    open_login_window=None,
     rules_path: Path | None = None,
     frontend_dir: Path | None = PROJECT_ROOT / "frontend" / "dist",
 ) -> FastAPI:
@@ -72,7 +74,13 @@ def create_app(
 
         def exclusion_sheet():
             return open_sheet(settings, load_env().google_service_account_file)
+    if open_login_window is None:
+        from sapo_tool.sapo_client import open_login_window as _open
+
+        def open_login_window():
+            return _open(settings, load_env().chrome_profile_dir)
     _setup_logging(data_dir)
+    sapo_login = SapoLogin(open_login_window)
 
     app = FastAPI(title="sapo-tool", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.s = AppState(
@@ -80,7 +88,9 @@ def create_app(
         Session=make_session_factory(make_engine(db_path)),
         data_dir=data_dir,
         catalogs=Catalogs(data_dir, settings),
-        jobs=Jobs(user_errors=(PrepareError, SheetError, SapoError, CatalogMissing)),
+        jobs=Jobs(user_errors=(PrepareError, SheetError, SapoError, CatalogMissing),
+                  guard=sapo_login.guard),
+        sapo_login=sapo_login,
         prepare=prepare,
         refresh_catalog=refresh_catalog,
         create=create,
@@ -115,6 +125,21 @@ def create_app(
     def logout(request: Request):
         request.session.clear()
         return {"ok": True}
+
+    @app.post("/api/sapo/login")
+    def sapo_login_open(user: User = Depends(routes_queue.current_user)):
+        """Open the Sapo login window on the machine running the app."""
+        job = app.state.s.jobs.status()
+        if job and job["state"] == "running":
+            raise HTTPException(409, f"Đang chạy: {job['label']}. Đợi xong rồi đăng nhập lại.")
+        try:
+            return app.state.s.sapo_login.start()
+        except SapoError as exc:
+            raise HTTPException(500, str(exc)) from exc
+
+    @app.get("/api/sapo/login")
+    def sapo_login_status(user: User = Depends(routes_queue.current_user)):
+        return app.state.s.sapo_login.status()
 
     @app.get("/api/me")
     def me(user: User = Depends(routes_queue.current_user)):

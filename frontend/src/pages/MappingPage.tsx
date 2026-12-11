@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Input, Spin, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
+import { SapoLoginButton, sessionExpired } from '../components/SapoLogin'
 import { api, type CatalogStatus, type Job, type MappingItem, type MappingItems, type Product, type RecentMapping } from '../api'
 import { vnDateTime, vnd } from '../format'
 import { ProductList } from './DetailPage'
@@ -153,7 +154,10 @@ export default function MappingPage() {
           </Button>
         </div>
         {catJob?.state === 'running' && <Alert type="info" showIcon title={`${catJob.label}… (khoảng 2 phút)`} />}
-        {catJob?.state === 'error' && <Alert type="error" showIcon closable title={catJob.message} />}
+        {catJob?.state === 'error' && (
+          <Alert type="error" showIcon closable title={catJob.message}
+            description={sessionExpired(catJob) ? <SapoLoginButton retryLabel="Tải danh mục" /> : undefined} />
+        )}
         {catJob?.state === 'done' && <Alert type="success" showIcon closable title={catJob.message} />}
 
         <div className="map-cols">

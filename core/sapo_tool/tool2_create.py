@@ -141,6 +141,7 @@ class CreateSummary:
     # Full vanlieu165 variants read during the run: written back to the cached catalog
     fresh_variants: dict[int, dict] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    session_expired: bool = False  # stopped because the Sapo session ended
 
     def count(self, result: str) -> int:
         return sum(1 for o in self.outcomes if o.result == result)
@@ -149,6 +150,7 @@ class CreateSummary:
         return {
             "dry_run": self.dry_run,
             "stopped": self.stopped,
+            "session_expired": self.session_expired,
             "warnings": self.warnings,
             "outcomes": [
                 {"key": o.key, "queue_id": o.queue_id, "result": o.result, "message": o.message,
@@ -258,6 +260,7 @@ def run_create(
                 existing = api.find_by_key(row.statement_key, row.attempted_at - timedelta(minutes=10))
             except SessionExpired as exc:
                 summary.stopped = str(exc)
+                summary.session_expired = True
                 out.result, out.message = "error", str(exc)
                 continue
             except SapoError as exc:
@@ -284,6 +287,7 @@ def run_create(
                 fresh[vid] = api.get_variant(vid)
         except SessionExpired as exc:
             summary.stopped = str(exc)
+            summary.session_expired = True
             out.result, out.message = "error", str(exc)
             continue
         except SapoError as exc:
@@ -345,6 +349,7 @@ def run_create(
             session.commit()
             _try_write(sheet, row.statement_key, {col_f: sv["not_created"]})
             summary.stopped = str(exc)
+            summary.session_expired = True
             out.result, out.message = "error", str(exc)
             continue
         except BadResponse as exc:

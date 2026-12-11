@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { SapoLoginButton, sessionExpired } from '../components/SapoLogin'
 import { api, type Day, type DayRow, type Job } from '../api'
 import { STATUS, vnDateTime, vnTime, vnToday, vnd } from '../format'
 import { usePaymentMethods } from './DetailPage'
@@ -286,7 +287,8 @@ export default function MainPage() {
             description={FETCH_HINT[runningMode ?? 'all']} />
         )}
         {jobForThisDay && job.data!.state === 'error' && (
-          <Alert type="error" showIcon closable title="Không tải được dữ liệu." description={job.data!.message} />
+          <Alert type="error" showIcon closable title="Không tải được dữ liệu."
+            description={<>{job.data!.message}{sessionExpired(job.data) && <div><SapoLoginButton retryLabel="nút tải dữ liệu" /></div>}</>} />
         )}
         {jobForThisDay && job.data!.state === 'done' && (
           <Alert type="success" showIcon closable title={`${job.data!.label}: xong`}
@@ -299,11 +301,13 @@ export default function MainPage() {
             description="Đang tải lại giá/tồn vanlieu165, kiểm tra từng dòng rồi tạo đơn (khoảng 1 request/giây). Đừng tắt máy chủ." />
         )}
         {createJob?.state === 'error' && (
-          <Alert type="error" showIcon closable title={`${createJob.label}: lỗi`} description={createJob.message} />
+          <Alert type="error" showIcon closable title={`${createJob.label}: lỗi`}
+            description={<>{createJob.message}{sessionExpired(createJob) && <div><SapoLoginButton retryLabel="Tạo đơn" /></div>}</>} />
         )}
         {createJob?.state === 'done' && (
           <Alert type={createTrouble ? 'warning' : 'success'} showIcon closable title={`${createJob.label}: xong`}
-            description={<pre className="summary">{createJob.message}</pre>} />
+            description={<><pre className="summary">{createJob.message}</pre>
+              {sessionExpired(createJob) && <SapoLoginButton retryLabel="Tạo đơn" />}</>} />
         )}
         {dayQ.isError && <Alert type="error" showIcon title={(dayQ.error as Error).message} />}
 
