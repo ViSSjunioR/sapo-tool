@@ -1,7 +1,7 @@
 # Tiến độ
 
 ## Đang ở đâu (cuối ngày 11-12-2026, phiên 2)
-App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 154 test, ruff sạch.
+App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README). 158 test, ruff sạch.
 - **Tool 1**: 3 nút "Cập nhật sao kê" / "Tải đơn Sapo" / "Tải cả hai" (#27); tab **"Tiền mặt"**
   (#28). Đọc lại danh sách loại trừ mỗi lần chạy (#30).
 - **Tool 2**: chạy thật được (đơn thật đầu tiên 11-12). Đọc giá/tồn từng món (#29); đọc lại
@@ -12,12 +12,14 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
   sản phẩm vanlieu165. Sheet1 giữ nguyên. Màn **Loại trừ** (`/loai-tru`) thêm/xóa ghi thẳng sheet.
 - **Tự động điền (#31)**: `config/autofill_rules.yaml` (theo đơn gốc → đủ số tiền theo nhóm
   giá, mỗi sản phẩm 1 cái, từ nhóm cao xuống). Nút ở màn chi tiết, nhãn quy tắc trên món thêm,
-  nút **Tạo đơn** ở màn chi tiết. Thử trên danh mục thật: khớp đúng số tiền, < 0,1 s.
+  nút **Tạo đơn** ở màn chi tiết. Bỏ món chưa ghép / loại trừ / hết tồn ra khỏi đơn (tự động
+  hoặc "Bỏ khỏi đơn"); không dùng đơn gốc đã trả hàng. Người dùng đã dùng thử trên dòng thật
+  ngày 11-12 và **thấy tạm ổn**; hết phiên Sapo có nút "Đăng nhập Sapo".
 - Mapping: 107 auto + 50 rule + 83 hold; **tạm dừng**, người dùng sẽ báo khi cần.
 
 ## Việc tiếp theo
-1. Người dùng thử "Tự động điền" trên dòng thật (restart.bat trước); chỉnh nhóm giá / thêm
-   món không muốn dùng vào loại trừ nếu cần (món rẻ hay bị dùng để bù lẻ: kẹo Sour Belt 2k,
+1. Theo dõi khi sale dùng "Tự động điền" hằng ngày; chỉnh nhóm giá / thêm món không muốn
+   dùng vào loại trừ nếu cần (món rẻ hay bị dùng để bù lẻ: kẹo Sour Belt 2k,
    Chén sứ 1k, bút bi 4k).
 2. Quy tắc mới từ phía sale: người dùng sẽ gửi sau (ví dụ "ghép theo tên và số tiền" chỉ là ví
    dụ, bỏ qua).
