@@ -53,6 +53,7 @@ def create_app(
     refresh_catalog=None,
     create=None,
     exclusion_sheet=None,
+    mapping_sheet=None,
     open_login_window=None,
     rules_path: Path | None = None,
     frontend_dir: Path | None = PROJECT_ROOT / "frontend" / "dist",
@@ -74,6 +75,11 @@ def create_app(
 
         def exclusion_sheet():
             return open_sheet(settings, load_env().google_service_account_file)
+    if mapping_sheet is None:
+        from sapo_tool.mapping_sheet import open_sheet as open_mapping_sheet
+
+        def mapping_sheet():
+            return open_mapping_sheet(settings, load_env().google_service_account_file)
     if open_login_window is None:
         from sapo_tool.sapo_client import open_login_window as _open
 
@@ -95,6 +101,7 @@ def create_app(
         refresh_catalog=refresh_catalog,
         create=create,
         exclusion_sheet=exclusion_sheet,
+        mapping_sheet=mapping_sheet,
         rules_path=rules_path,
     )
     app.add_middleware(

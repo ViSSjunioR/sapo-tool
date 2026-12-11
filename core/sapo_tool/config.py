@@ -80,6 +80,8 @@ class Sheets(BaseModel):
     # Tab with one row per excluded vanlieu165 product (decisions #30); created by the
     # tool on the first add. Other tabs of that file are left alone.
     exclusions_tab: str = "Danh sách loại trừ"
+    # Tab of the same file holding the mapping table shared by every machine (#33).
+    mappings_tab: str = "Bảng ánh xạ"
     statement: StatementSheet
 
 
@@ -106,6 +108,10 @@ class Tool2(BaseModel):
     # creating). Without it vanlieu165 answered HTTP 500 (first real try, 11-12-2026).
     send_variant: bool = True
     write_order_code: bool = False  # write the vanlieu165 order code to column G (open question)
+    # Several machines run the tool (decisions #33): claim the line in this column before
+    # creating; "" = off.
+    claim_column: str = ""
+    claim_wait_seconds: float = 3
 
 
 class Storage(BaseModel):

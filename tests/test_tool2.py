@@ -25,6 +25,8 @@ from sapo_tool.tool2_create import run_create
 from factories import order, raw_variant, sline, target, vn
 
 SETTINGS = load_settings(PROJECT_ROOT / "config" / "settings.example.yaml")
+# The plain flow without the multi-machine claim; claim tests use CLAIM below.
+SETTINGS = SETTINGS.model_copy(update={"tool2": SETTINGS.tool2.model_copy(update={"claim_column": ""})})
 DAY = date(2026, 12, 10)
 FIX = PROJECT_ROOT / "tests" / "fixtures"
 
@@ -124,10 +126,12 @@ class FakeApi:
 
 
 class FakeSheet:
-    def __init__(self, lines, fail_write=False):
+    def __init__(self, lines, fail_write=False, other_claim=None):
         self.lines = {x.key: x for x in lines}
         self.writes = []
         self.fail_write = fail_write
+        self.cells = {}
+        self.other_claim = other_claim
 
     def find(self, key):
         return self.lines.get(key)
@@ -136,6 +140,12 @@ class FakeSheet:
         if self.fail_write:
             raise SheetError("hết quota")
         self.writes.append((key, cells))
+        self.cells.setdefault(key, {}).update(cells)
+        if self.other_claim and "G" in cells and cells["G"]:
+            self.cells[key]["G"] = self.other_claim  # another machine wrote after us
+
+    def read(self, key, letters):
+        return {x: self.cells.get(key, {}).get(x, "") for x in letters}
 
 
 @pytest.fixture
@@ -288,3 +298,44 @@ def test_stock_read_fresh_when_creating(session):
     row = q(session, key)
     assert row.status == "needs_review" and row.error == "Lúc tạo đơn: " + o.message
     assert s.fresh_variants[101]["inventories"][0]["available"] == 1.0
+
+
+CLAIM = SETTINGS.model_copy(update={"tool2": SETTINGS.tool2.model_copy(update={"claim_column": "G"})})
+
+
+def run_claim(session, keys, api, sheet):
+    return run_create(session, CLAIM, keys, api, lambda d, k: sheet, TARGETS, "sale01",
+                      now=lambda: datetime(2026, 12, 10, 14, tzinfo=UTC), sleep=lambda s: None)  # fmt: skip
+
+
+def test_claim_then_create_clears_the_claim(session):
+    stmt = setup_day(session, ("10-12-2026 09:00:00", 26000, (sline(11),)))
+    api, sheet = FakeApi(), FakeSheet(stmt)
+    s = run_claim(session, [stmt[0].key], api, sheet)
+    assert s.outcomes[0].result == "created" and api.lookups == 1
+    first, last = sheet.writes[0][1], sheet.writes[-1][1]
+    assert first["F"] == "Đang tạo" and first["G"].startswith("Giữ chỗ: sale01@")
+    assert last == {"F": "Đã tạo", "G": ""}
+
+
+def test_claimed_by_another_machine_is_skipped(session):
+    stmt = setup_day(session, ("10-12-2026 09:00:00", 26000, (sline(11),)))
+    api = FakeApi()
+    s = run_claim(session, [stmt[0].key], api, FakeSheet(stmt, other_claim="Giữ chỗ: sale02@may2 #abc"))
+    assert s.outcomes[0].result == "manual" and "sale02@may2" in s.outcomes[0].message
+    assert not api.bodies and q(session, stmt[0].key).status == "manual"
+
+
+def test_order_made_by_another_machine_is_found_not_created_again(session):
+    stmt = setup_day(session, ("10-12-2026 09:00:00", 26000, (sline(11),)))
+    api = FakeApi(existing={"id": 7, "code": "SON77", "total": 26000})
+    s = run_claim(session, [stmt[0].key], api, FakeSheet(stmt))
+    assert s.outcomes[0].result == "found" and not api.bodies
+    assert q(session, stmt[0].key).vanlieu_order_code == "SON77"
+
+
+def test_claim_fails_when_sheet_cannot_be_written(session):
+    stmt = setup_day(session, ("10-12-2026 09:00:00", 26000, (sline(11),)))
+    api = FakeApi()
+    s = run_claim(session, [stmt[0].key], api, FakeSheet(stmt, fail_write=True))
+    assert s.outcomes[0].result == "error" and "giữ chỗ" in s.outcomes[0].message and not api.bodies

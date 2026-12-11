@@ -22,6 +22,7 @@ stores:
 
 sheets:
   exclusions_id: 14OJjUwwlbTMPKS7HxqlepnxNB05KPiNbKcccEdqml10
+  mappings_tab: Bảng ánh xạ       # bảng ghép món dùng chung giữa các máy (decisions #33)
   exclusions_tab: Danh sách loại trừ   # tab tool đọc/ghi: No, SKU, Tên sản phẩm, Đơn vị, Lý do, Người thêm, Ngày thêm
   statement:
     # Mỗi ngày một file (decisions #19): link nhập trên giao diện / --sheet.
@@ -64,6 +65,9 @@ tool2:
   auto_run_minutes: 0            # 0 = tắt; người dùng chọn dòng rồi bấm Tạo đơn (decisions #16)
   send_variant: true             # gửi kèm thông tin đầy đủ của sản phẩm như màn POS (thiếu → Sapo lỗi 500)
   write_order_code: false        # true: ghi mã đơn vanlieu165 vào cột G (chưa chốt)
+  # Nhiều máy cùng chạy (decisions #33): giữ chỗ ở cột này trước khi tạo; trống = tắt.
+  claim_column: G
+  claim_wait_seconds: 3
 
 storage:
   keep_days: 10                  # sao kê, đơn gốc, hàng chờ: giữ 10 ngày gần nhất (decisions #24)

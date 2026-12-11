@@ -189,3 +189,22 @@ tạo/kiểm tra đơn, mỗi dòng chọn 1 món trong nhóm: món tồn kho đ
 không món nào đủ thì lấy món nhiều tồn nhất và báo hết hàng. Chọn cố định (không ngẫu nhiên)
 để kiểm tra lại cho cùng kết quả. Không chia một dòng ra nhiều màu; sale đổi màu cho từng đơn
 ở màn chi tiết như cũ.
+
+## 33. Mỗi sale tự chạy tool trên máy mình (bổ sung #7, #8, #22)
+Chọn ngày 11-12-2026 thay cho một máy chủ chung (máy cửa hàng không bật cả ngày, chưa thuê
+VPS). Mỗi máy một SQLite riêng; dùng chung qua Google Sheet:
+- **Bảng ánh xạ**: tab "Bảng ánh xạ" của sheet master (cùng file loại trừ), một dòng một
+  món bachoavanlieu (mã, tên, mã vanlieu165 – nhiều mã cách dấu phẩy theo #32, trạng thái,
+  người ghép, lúc UTC). Ghép/bỏ ghép trên màn hình ghi lên sheet ngay (bỏ ghép: ghi sheet
+  trước, lỗi thì không bỏ); tool 1 và nút "Đồng bộ với sheet" gộp hai chiều: quyết định của
+  người (confirmed, no_match, removed) thắng của máy (rule, auto, hold), cùng loại thì cái
+  mới hơn thắng. Bỏ ghép lưu thành dòng `removed` để máy khác cũng bỏ.
+- **Chống tạo trùng đơn**: tool 2 giữ chỗ trước khi tạo – cột F "Đang tạo" + "Giữ chỗ:
+  người@máy #mã" ở cột `tool2.claim_column` (G), chờ `claim_wait_seconds` (3 giây), đọc
+  lại; khác mã của mình → máy khác đang tạo, bỏ qua (`manual`). Rồi tìm trên vanlieu165
+  đơn có mã dòng trong ghi chú (máy khác đã tạo) trước khi tạo. Không giữ chỗ được trên
+  sheet → không tạo. Tạo xong cột G được xóa (hoặc ghi mã đơn nếu `write_order_code`).
+- Phần duyệt/sửa của từng đơn vẫn chỉ nằm trên máy người làm: sale chia việc (theo ca /
+  khoảng giờ), mỗi dòng sao kê một người xử lý.
+- Mọi máy phải bật `claim_column` (mặc định G trong settings.example.yaml); cập nhật code
+  bằng `update.bat` (cần kho git chung).

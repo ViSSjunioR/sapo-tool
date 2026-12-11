@@ -201,6 +201,17 @@ class LiveStatement:
             line.description.split()
         )
 
+    def read(self, key: str, letters: list[str]) -> dict[str, str]:
+        """Cells of this line read fresh from the sheet (not the cached copy)."""
+        line = self.find(key)
+        if line is not None and not self._row_matches(line):
+            self.reload()
+            line = self.find(key)
+        if line is None:
+            raise SheetError("Dòng sao kê không còn trên sheet (bị xóa hoặc sửa).")
+        row = self._values(self.ws.row_values, line.row)
+        return {x: _cell(row, col_index(x)).strip() for x in letters}
+
     def write(self, key: str, cells: dict[str, str]) -> None:
         """cells: column letter -> value, e.g. {"F": "Đã tạo"}."""
         line = self.find(key)

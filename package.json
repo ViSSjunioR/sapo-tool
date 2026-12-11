@@ -6,6 +6,7 @@
     "start": ".\\start.bat",
     "stop": ".\\stop.bat",
     "restart": ".\\restart.bat",
+    "update": ".\\update.bat",
     "dev": ".\\dev.bat",
     "build": "npm --prefix frontend run build",
     "user:add": ".venv\\Scripts\\python.exe -m backend.users add",

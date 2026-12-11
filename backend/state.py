@@ -113,5 +113,7 @@ class AppState:
     create: Callable = field(default=None)
     # () -> ExclusionSheet (the exclusions tab of the master sheet, decisions #30)
     exclusion_sheet: Callable = field(default=None)
+    # () -> MappingSheet (mapping table shared between machines, decisions #33)
+    mapping_sheet: Callable = field(default=None)
     rules_path: Path | None = None  # config/autofill_rules.yaml when None
     sapo_login: object = None  # backend.sapo_login.SapoLogin

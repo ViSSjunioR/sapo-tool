@@ -356,6 +356,12 @@ def prepare(
     warning = None if dry_run else refresh_exclusions(
         Session, settings, env.google_service_account_file, now
     )
+    # Mappings made on other machines (#33).
+    if not dry_run:
+        from .mapping_sheet import refresh as refresh_mappings
+
+        map_warning = refresh_mappings(Session, settings, env.google_service_account_file, now)
+        warning = "; ".join(w for w in (warning, map_warning) if w) or None
 
     def run(fetch_orders, targets, refreshed):
         with Session() as session:

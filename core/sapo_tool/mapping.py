@@ -348,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
             result = apply_decisions(session, decisions, names, args.status, args.by, source_names)
             session.commit()
             print("Đã lưu:", dict(result))
+            print("Đưa lên sheet dùng chung: python -m sapo_tool.mapping_sheet")
             return 0
 
         done = set(session.scalars(select(NameMapping.source_variant_id)))

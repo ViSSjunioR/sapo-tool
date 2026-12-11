@@ -2,12 +2,14 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from test_mapping_sheet import FakeMappingSheet
 
 from backend.auth import hash_password, verify_password
 from backend.main import create_app
 from sapo_tool.catalog import catalog_path, save_catalog
 from sapo_tool.config import PROJECT_ROOT, load_settings
 from sapo_tool.db import NameMapping, User, make_engine, make_session_factory
+from sapo_tool.mapping_sheet import parse_rows
 from sapo_tool.models import make_statement_lines
 from sapo_tool.tool1_prepare import PrepareError, run_prepare
 
@@ -80,13 +82,15 @@ def client(tmp_path):
         return CreateSummary(dry_run=dry_run)
 
     sheet = FakeExclusionSheet()
+    map_sheet = FakeMappingSheet()
     app = create_app(
         db_path=db_path, data_dir=tmp_path, settings=SETTINGS, prepare=fake_prepare,
         refresh_catalog=lambda which: 3, frontend_dir=None, create=fake_create,
-        exclusion_sheet=lambda: sheet,
+        exclusion_sheet=lambda: sheet, mapping_sheet=lambda: map_sheet,
     )  # fmt: skip
     with TestClient(app) as c:
         c.sheet = sheet
+        c.map_sheet = map_sheet
         yield c
 
 
@@ -171,7 +175,19 @@ def test_fetch_review_approve_flow(client):
     # The group pick (most stock) has its own price, so the order may need a look.
     d = client.get(f"/api/queue/{b['queue_id']}").json()
     assert d["lines"][0]["target_variant_id"] in (101, 102)
+    # Every change goes to the shared sheet at once (#33).
+    shared, _ = parse_rows(client.map_sheet.values())
+    assert shared[12][1].target_ids == (102, 101) and shared[12][1].by == "sale01"
     assert client.delete("/api/mappings/12").json()["revalidated"] == 1
+    assert parse_rows(client.map_sheet.values())[0][12][1].status == "removed"
+    # Another machine maps it again: a sync brings it here and re-judges the line.
+    client.map_sheet.rows[1][4:7] = ["confirmed", "sale02", "2099-01-01T00:00:00+00:00"]
+    client.map_sheet.rows[1][2] = "102"
+    r = client.post("/api/mappings/sync").json()
+    assert "lấy về 1" in r["message"]
+    assert client.get(f"/api/queue/{b['queue_id']}").json()["status"] == "ready"
+    client.map_sheet.rows[1][4:7] = ["removed", "sale02", "2099-01-02T00:00:00+00:00"]
+    client.post("/api/mappings/sync")
     assert client.get(f"/api/queue/{b['queue_id']}").json()["status"] == "needs_review"
 
     d = client.post(f"/api/queue/{b['queue_id']}/skip", json={"note": "test"}).json()

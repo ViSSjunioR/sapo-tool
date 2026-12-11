@@ -491,3 +491,16 @@ def revalidate_with_item(session: Session, source_variant_id: int, targets: Targ
 
 
 assert not (EDITABLE & {s.value for s in LOCKED_STATUSES})
+
+
+def revalidate_open(session: Session, targets: Targets) -> int:
+    """Re-judge every open entry (after mappings came in from the shared sheet, #33)."""
+    rows = session.scalars(select(QueueOrderRow).where(QueueOrderRow.status.in_(EDITABLE))).all()
+    n = 0
+    for row in rows:
+        try:
+            reevaluate(session, row, targets)
+            n += 1
+        except ReviewError:
+            continue
+    return n

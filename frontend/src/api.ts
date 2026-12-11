@@ -195,6 +195,7 @@ export type MappingItem = {
 }
 
 export type MappingItems = {
+  sync: { at: string; pulled: number; removed: number; pushed: number; problems: string[] } | null
   counts: { todo: number; done: number; all: number }
   total: number
   mapped_total: number

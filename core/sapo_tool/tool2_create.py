@@ -7,7 +7,11 @@ The only code that creates orders (decisions #7). For each line, in time order:
    took: anything wrong → back to `needs_review`, not created;
 3. a line tried before (crash, network error) is first looked up on vanlieu165 by the
    key in the order note, so it is never created twice (decisions #8);
-4. status `creating` is saved, column F → "Đang tạo", the order is sent once, then
+4. with several machines (decisions #33) the line is claimed on the sheet first: column
+   F "Đang tạo" + "Giữ chỗ: user@machine #token" in the claim column, a short wait, read
+   back; another machine's token → `manual`, skipped. Then vanlieu165 is searched for an
+   order with this key (made by another machine) before creating;
+5. status `creating` is saved, column F → "Đang tạo", the order is sent once, then
    status `created` + order code, column F → "Đã tạo".
 
 CLI:
@@ -18,7 +22,10 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import secrets
+import socket
 import sys
+import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
@@ -192,6 +199,7 @@ def run_create(
     dry_run: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     log_failure: LogFailure | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> CreateSummary:
     """Core of tool 2 against an open session. Commits after every order so a crash
     never loses an order that was created."""
@@ -199,7 +207,8 @@ def run_create(
     sv = st.status_values
     manual_values = {sv["creating"], sv["created"]}
     col_f = st.columns.status
-    col_g = st.columns.target_code
+    col_claim = settings.tool2.claim_column.strip().upper()
+    machine = socket.gethostname()
     summary = CreateSummary(dry_run=dry_run)
     used: dict[int, Decimal] = defaultdict(Decimal)
     # Cached catalog, overlaid with what is read fresh from vanlieu165 for each order.
@@ -270,8 +279,7 @@ def run_create(
                 if not dry_run:
                     _mark_created(row, existing, by, line.amount)
                     session.commit()
-                    _write_sheet(row, sheet, {col_f: sv["created"]} | (
-                        {col_g: existing["code"]} if settings.tool2.write_order_code else {}))
+                    _write_sheet(row, sheet, _done_cells(settings, existing["code"]))
                     session.commit()
                 out.result, out.order_code = "found", existing.get("code")
                 out.message = "Lần trước đã tạo được đơn này; không tạo lại."
@@ -334,20 +342,60 @@ def run_create(
             _take_stock(used, draft)
             continue
 
-        # 4. Create.
+        # 4. Several machines: claim the line, then look for an order another one made.
+        if col_claim:
+            claim = f"Giữ chỗ: {by}@{machine} #{secrets.token_hex(3)}"
+            try:
+                sheet.write(row.statement_key, {col_f: sv["creating"], col_claim: claim})
+                sleep(settings.tool2.claim_wait_seconds)
+                got = sheet.read(row.statement_key, [col_claim])[col_claim]
+            except SheetError as exc:
+                out.result = "error"
+                out.message = f"Không giữ chỗ được trên sheet sao kê, chưa tạo: {exc}"
+                continue
+            if got != claim:
+                row.status = QueueStatus.MANUAL.value
+                session.commit()
+                out.result = "manual"
+                out.message = f"Máy khác đang tạo dòng này ({got or 'cột F đã đổi'})."
+                continue
+            try:
+                existing = api.find_by_key(row.statement_key, line.time_utc - timedelta(minutes=10))
+            except SessionExpired as exc:
+                _try_write(sheet, row.statement_key, _not_created_cells(settings))
+                summary.stopped = str(exc)
+                summary.session_expired = True
+                out.result, out.message = "error", str(exc)
+                continue
+            except SapoError as exc:
+                _try_write(sheet, row.statement_key, _not_created_cells(settings))
+                out.result, out.message = "error", f"Không kiểm tra được đơn đã có: {exc}"
+                continue
+            if existing is not None:
+                _mark_created(row, existing, by, line.amount)
+                session.commit()
+                _write_sheet(row, sheet, _done_cells(settings, existing["code"]))
+                session.commit()
+                out.result, out.order_code = "found", existing.get("code")
+                out.message = "Đơn này đã được tạo (máy khác); không tạo lại."
+                continue
+
+        # 5. Create.
         previous_status = row.status
         row.status = QueueStatus.CREATING.value
         row.attempted_at = now()
         row.error = None
         session.commit()
-        sheet_warning = _try_write(sheet, row.statement_key, {col_f: sv["creating"]})
+        sheet_warning = None
+        if not col_claim:  # with a claim, column F is "Đang tạo" already
+            sheet_warning = _try_write(sheet, row.statement_key, {col_f: sv["creating"]})
         try:
             order = api.create_order(body)
         except SessionExpired as exc:
             # Rejected before anything was created.
             row.status, row.attempted_at = previous_status, None
             session.commit()
-            _try_write(sheet, row.statement_key, {col_f: sv["not_created"]})
+            _try_write(sheet, row.statement_key, _not_created_cells(settings))
             summary.stopped = str(exc)
             summary.session_expired = True
             out.result, out.message = "error", str(exc)
@@ -357,7 +405,7 @@ def run_create(
                 log_failure(row.statement_key, body, str(exc))
             row.status, row.attempted_at, row.error = QueueStatus.ERROR.value, None, str(exc)
             session.commit()
-            _try_write(sheet, row.statement_key, {col_f: sv["not_created"]})
+            _try_write(sheet, row.statement_key, _not_created_cells(settings))
             out.result, out.message = "error", str(exc)
             continue
         except SapoError as exc:  # UncertainResult and others: maybe created
@@ -373,8 +421,7 @@ def run_create(
         _mark_created(row, order, by, line.amount)
         session.commit()
         _take_stock(used, draft)
-        _write_sheet(row, sheet, {col_f: sv["created"]} | (
-            {col_g: order["code"]} if settings.tool2.write_order_code else {}))  # fmt: skip
+        _write_sheet(row, sheet, _done_cells(settings, order["code"]))
         session.commit()
         out.result, out.order_code = "created", order["code"]
         out.message = "; ".join(m for m in (row.error, sheet_warning) if m)
@@ -413,6 +460,27 @@ def _stock_detail(draft) -> str:
 def _take_stock(used: dict[int, Decimal], draft) -> None:
     for dl in draft.lines:
         used[dl.target.stock_key] += dl.quantity * dl.target.stock_factor
+
+
+def _done_cells(settings: Settings, code: str) -> dict[str, str]:
+    """Column F "Đã tạo"; the order code in G if enabled; the claim cleared."""
+    st = settings.sheets.statement
+    cells = {st.columns.status: st.status_values["created"]}
+    claim = settings.tool2.claim_column.strip().upper()
+    if claim:
+        cells[claim] = ""
+    if settings.tool2.write_order_code:
+        cells[st.columns.target_code] = code
+    return cells
+
+
+def _not_created_cells(settings: Settings) -> dict[str, str]:
+    st = settings.sheets.statement
+    cells = {st.columns.status: st.status_values["not_created"]}
+    claim = settings.tool2.claim_column.strip().upper()
+    if claim:
+        cells[claim] = ""
+    return cells
 
 
 def _try_write(sheet: LiveStatement, key: str, cells: dict[str, str]) -> str | None:

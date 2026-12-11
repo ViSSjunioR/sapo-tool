@@ -72,13 +72,14 @@ export default function MappingPage() {
 
   const save = useMutation({
     mutationFn: (ids: number[]) =>
-      api.post<{ revalidated: number }>('/api/mappings', {
+      api.post<{ revalidated: number; sheet_warning: string | null }>('/api/mappings', {
         source_variant_id: sel!.id, target_variant_id: ids[0] ?? 0, target_variant_ids: ids, source_name: sel!.name,
       }),
     onSuccess: (r) => {
       const list = items.data?.items ?? []
       const next = list.find((it) => it.id !== sel!.id && !it.mapping?.done) ?? null
       message.success(`Đã lưu.${r.revalidated ? ` Tính lại ${r.revalidated} dòng sao kê có món này.` : ''}`)
+      if (r.sheet_warning) message.warning(r.sheet_warning)
       setSel(next)
       qc.invalidateQueries({ queryKey: ['mapping-items'] })
       qc.invalidateQueries({ queryKey: ['mapping-recent'] })
@@ -90,6 +91,16 @@ export default function MappingPage() {
     mutationFn: (sid: number) => api.del<{ revalidated: number }>(`/api/mappings/${sid}`),
     onSuccess: () => {
       message.success('Đã bỏ ghép.')
+      qc.invalidateQueries({ queryKey: ['mapping-items'] })
+      qc.invalidateQueries({ queryKey: ['mapping-recent'] })
+      qc.invalidateQueries({ queryKey: ['day'] })
+    },
+    onError: (e) => message.error((e as Error).message),
+  })
+  const syncSheet = useMutation({
+    mutationFn: () => api.post<{ message: string; revalidated: number }>('/api/mappings/sync', {}),
+    onSuccess: (r) => {
+      message.success(`${r.message}${r.revalidated ? ` Tính lại ${r.revalidated} dòng sao kê.` : ''}`)
       qc.invalidateQueries({ queryKey: ['mapping-items'] })
       qc.invalidateQueries({ queryKey: ['mapping-recent'] })
       qc.invalidateQueries({ queryKey: ['day'] })
@@ -157,6 +168,13 @@ export default function MappingPage() {
           <Button size="small" loading={catJob?.state === 'running' || refresh.isPending} onClick={() => refresh.mutate()}>
             Tải danh mục bachoavanlieu
           </Button>
+        </div>
+        <div className="muted">
+          Bảng ánh xạ dùng chung giữa các máy (tab "Bảng ánh xạ" trên sheet master):{' '}
+          {d?.sync ? `đồng bộ lần cuối ${vnDateTime(d.sync.at)}` : 'chưa đồng bộ lần nào'}
+          {' · '}
+          <Button size="small" loading={syncSheet.isPending} onClick={() => syncSheet.mutate()}>Đồng bộ với sheet</Button>
+          {d?.sync?.problems.length ? <span className="warn"> · {d.sync.problems.slice(0, 3).join('; ')}</span> : null}
         </div>
         {catJob?.state === 'running' && <Alert type="info" showIcon title={`${catJob.label}… (khoảng 2 phút)`} />}
         {catJob?.state === 'error' && (

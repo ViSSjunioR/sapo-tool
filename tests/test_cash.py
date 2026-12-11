@@ -18,6 +18,7 @@ from sapo_tool.tool2_create import run_create
 from factories import order, raw_variant, sline, target, vn
 
 SETTINGS = load_settings(PROJECT_ROOT / "config" / "settings.example.yaml")
+SETTINGS = SETTINGS.model_copy(update={"tool2": SETTINGS.tool2.model_copy(update={"claim_column": ""})})
 STORE = SETTINGS.stores.target
 DAY = date(2026, 12, 10)
 TARGETS = {101: target(101, 26000, "5"), 102: target(102, 30000)}

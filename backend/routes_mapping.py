@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,9 +10,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from sapo_tool import repo, review
+from sapo_tool import mapping_sheet, repo, review
 from sapo_tool.db import MappingHistory, NameMapping, SourceOrderRow, User
 from sapo_tool.mapping import SourceItem, normalize, source_items
+from sapo_tool.sheets import SheetError
 
 from .routes_queue import _iso, _product, current_user, db, state
 from .state import AppState, CatalogMissing
@@ -93,6 +95,7 @@ def items(
     picked = [it for it in pool if keep(it)]
     targets = _targets_or_empty(st)
     return {
+        "sync": mapping_sheet.sync_info(s),
         "counts": counts,
         "total": len(picked),
         "mapped_total": sum(1 for m in maps.values() if m.status in DONE - {"no_match"}),
@@ -166,7 +169,39 @@ def save_mapping(
     s.flush()
     n = review.revalidate_with_item(s, body.source_variant_id, targets)
     s.commit()
-    return {"mapping": _mapping(m, targets), "revalidated": n}
+    warning = _push(s, st, body.source_variant_id, u.username)
+    return {"mapping": _mapping(m, targets), "revalidated": n, "sheet_warning": warning}
+
+
+def _push(s: Session, st: AppState, sid: int, by: str) -> str | None:
+    """Write one change to the shared sheet (#33); a failure is only a warning: the
+    next sync pushes it (the local row is newer)."""
+    try:
+        mapping_sheet.push_one(s, st.mapping_sheet(), sid, by, datetime.now(UTC))
+        return None
+    except SheetError as exc:
+        return f"Chưa ghi được lên sheet bảng ánh xạ ({exc}); lần đồng bộ sau sẽ ghi."
+
+
+@router.post("/mappings/sync")
+def sync_sheet(
+    s: Session = Depends(db),
+    st: AppState = Depends(state),
+    _u: User = Depends(current_user),
+):
+    """Merge with the shared sheet (#33), then re-judge open lines."""
+    try:
+        res = mapping_sheet.sync(s, st.mapping_sheet(), datetime.now(UTC))
+    except SheetError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    n = 0
+    if res.pulled or res.removed:
+        try:
+            n = review.revalidate_open(s, st.catalogs.targets())
+        except CatalogMissing:
+            pass
+    s.commit()
+    return {"message": res.format_vi(), "revalidated": n, "problems": res.problems}
 
 
 @router.delete("/mappings/{source_variant_id}")
@@ -176,8 +211,17 @@ def delete_mapping(
     st: AppState = Depends(state),
     u: User = Depends(current_user),
 ):
-    if not repo.remove_mapping(s, source_variant_id, u.username):
+    if s.get(NameMapping, source_variant_id) is None:
         raise HTTPException(404, "Món này chưa được ghép.")
+    # Sheet first: a removal missing there would come back with the next sync (#33).
+    try:
+        sheet = st.mapping_sheet()
+        repo.remove_mapping(s, source_variant_id, u.username)
+        s.flush()
+        mapping_sheet.push_one(s, sheet, source_variant_id, u.username, datetime.now(UTC))
+    except SheetError as exc:
+        s.rollback()
+        raise HTTPException(502, f"Không ghi được lên sheet bảng ánh xạ, chưa bỏ ghép: {exc}") from exc
     s.flush()
     n = review.revalidate_with_item(s, source_variant_id, st.catalogs.targets())
     s.commit()
