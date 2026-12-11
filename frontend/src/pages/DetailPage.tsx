@@ -548,6 +548,12 @@ export default function DetailPage() {
             <div className="sumrow"><span>Chênh lệch</span>
               <strong className={`num ${x.diff === 0 ? 'ok' : 'bad'}`}>{x.diff > 0 ? '+' : ''}{vnd(x.diff)}</strong></div>
             <p className="small muted">Nút Duyệt và Tạo đơn chỉ bật khi tổng khớp, không còn món chưa ghép, món loại trừ hay thiếu tồn.</p>
+            {x.can_edit && !x.can_approve && x.reasons.length > 0 && (
+              <p className="small bad" style={{ marginTop: 0 }}>
+                Chưa duyệt/tạo được vì: {x.reasons.map((r) => r.label).join('; ')}.
+                {x.reasons.some((r) => r.code === 'source_returned') && ' Bấm "Tự động điền" để bỏ đơn gốc này và điền món mới.'}
+              </p>
+            )}
             {x.edited_by && <p className="small muted">Sửa lần cuối: {x.edited_by}, {vnDateTime(x.edited_at)}</p>}
             {x.approved_by && <p className="small muted">Duyệt: {x.approved_by}, {vnDateTime(x.approved_at)}</p>}
             <div className="row" style={{ justifyContent: 'flex-end' }}>

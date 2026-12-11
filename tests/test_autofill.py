@@ -253,3 +253,15 @@ def test_nothing_to_do_when_amount_already_matches(session):
     (row,) = prepare(session, [("10-12-2026 09:00:00", 26000, "A")], [o1])
     _, msg = review.autofill(session, row, "s", TARGETS, RULES)
     assert "không cần điền" in msg and row.overrides is None
+
+
+def test_returned_source_order_is_not_used(session):
+    from dataclasses import replace as dc_replace
+
+    o1 = dc_replace(order(1, "10-12-2026 08:58:00", 26000, (sline(11),)), return_status="returned")
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 26000, "A")], [o1])
+    assert row.reasons == ["source_returned"]
+    _, msg = review.autofill(session, row, "s", TARGETS, RULES)
+    assert "đã trả hàng" in msg
+    assert row.status == "ready" and row.total == 26000 and row.source_order_id is None
+    assert row.overrides["manual"] and row.overrides["before_manual"]["auto"] == 1

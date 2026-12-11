@@ -171,6 +171,8 @@ khác. Không ghép đúng được bằng cách đó → cách dự phòng: ít
 trước, rồi mới cho nhiều cái một sản phẩm. **Không giới hạn số món/số lượng**. Không có tổ hợp khớp đúng → chọn tổng **gần nhất**; đơn vẫn báo
 "Tổng đơn lệch" nên không duyệt/tạo được cho tới khi sale sửa tay. Món chưa ghép / bị loại
 trừ được **bỏ ra khỏi đơn** trước khi điền (`overrides.dropped`, vị trí trong đơn gốc; vẫn hiện
-ở màn chi tiết mục "Không đưa vào đơn", bấm "đưa lại vào đơn" được). Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và
+ở màn chi tiết mục "Không đưa vào đơn", bấm "đưa lại vào đơn" được). Đơn gốc đã trả hàng (#20)
+không được dùng: quy tắc theo đơn gốc bỏ qua nó; dòng đang gắn với nó thì chuyển sang tự nhập
+món và điền mới toàn bộ. Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và
 sale xem lại rồi mới bấm **Tạo đơn** (nút mới ở màn chi tiết: duyệt nếu cần rồi chạy tool 2
 cho đúng dòng đó).

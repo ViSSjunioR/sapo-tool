@@ -249,7 +249,15 @@ def _free_candidate(session: Session, row: QueueOrderRow) -> int | None:
             )
         )
     )
-    return next((c for c in cands if c not in taken and repo.get_source_order(session, c)), None)
+    for c in cands:
+        o = repo.get_source_order(session, c) if c not in taken else None
+        if o is not None and not _returned(o):
+            return c
+    return None
+
+
+def _returned(order) -> bool:
+    return order.return_status not in ("", "unreturned")
 
 
 def _stock_on(draft: Draft) -> tuple[dict[int, Decimal], set[int]]:
@@ -323,9 +331,14 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
     if line is None:
         raise ReviewError("Không tìm thấy dòng sao kê.")
     draft, order = draft_for(session, row, targets)
-    draft, left_out = _drop_unusable(session, row, draft, order, by, targets)
     applied: list[str] = []
     notes: list[str] = []
+    if order is not None and _returned(order):
+        # Its items went back to the store: they cannot be the basis of this order (#20).
+        draft = set_manual(session, row, [], by, targets)
+        notes.append(f"đơn gốc {order.code} đã trả hàng nên không dùng, điền mới từ đầu")
+        order = None
+    draft, left_out = _drop_unusable(session, row, draft, order, by, targets)
     for rule in rules:
         missing = line.amount - draft.total
         if missing <= 0:
