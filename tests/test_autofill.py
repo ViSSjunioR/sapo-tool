@@ -265,3 +265,16 @@ def test_returned_source_order_is_not_used(session):
     assert "đã trả hàng" in msg
     assert row.status == "ready" and row.total == 26000 and row.source_order_id is None
     assert row.overrides["manual"] and row.overrides["before_manual"]["auto"] == 1
+
+
+def test_out_of_stock_item_is_left_out_then_filled(session):
+    targets = {**TARGETS, 102: target(102, 30000, "0")}
+    session.add(NameMapping(source_variant_id=12, target_variant_id=102, status="confirmed"))
+    o1 = order(1, "10-12-2026 08:58:00", 30000, (sline(12),))
+    stmt = make_statement_lines([(2, vn("10-12-2026 09:00:00"), 30000, "A", "Chưa tạo")])
+    run_prepare(session, SETTINGS, DAY, "sheet", stmt, [], lambda a, b: [o1], targets, NOW)
+    row = session.query(QueueOrderRow).one()
+    assert row.reasons == ["out_of_stock"]
+    _, msg = review.autofill(session, row, "s", targets, RULES)
+    assert "hết hàng" in msg and row.overrides["dropped"] == [0]
+    assert row.status == "ready" and row.total == 30000

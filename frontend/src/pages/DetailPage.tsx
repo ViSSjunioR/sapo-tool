@@ -255,6 +255,10 @@ export default function DetailPage() {
           {editable && (
             <span className="small">
               <a onClick={() => setPicking(l)}>{l.target_name ? 'Đổi sản phẩm' : 'Chọn sản phẩm'}</a>
+              {' · '}
+              <a className="bad" onClick={() => run(() => api.put(`/api/queue/${x.id}/dropped`, {
+                positions: [...x.dropped.map((o) => o.position), l.position],
+              }))}>Bỏ khỏi đơn</a>
               {l.target_edited && (
                 <> · <a onClick={() => run(() => api.patch(`/api/queue/${x.id}/lines/${l.position}`, { target_variant_id: null }))}>
                   về theo bảng ánh xạ</a></>
@@ -473,8 +477,8 @@ export default function DetailPage() {
                 />
                 {x.dropped.length > 0 && (
                   <div style={{ padding: '10px 16px', borderTop: '1px solid #E3E6EB', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span className="small"><strong>Không đưa vào đơn</strong> <span className="muted">(chưa ghép hoặc thuộc danh sách
-                      loại trừ, Tự động điền đã bỏ ra)</span></span>
+                    <span className="small"><strong>Không đưa vào đơn</strong> <span className="muted">(món đơn gốc đã bỏ ra: chưa ghép,
+                      loại trừ, hết hàng hoặc sale bỏ)</span></span>
                     {x.dropped.map((dp) => (
                       <span key={dp.position} className="small muted">
                         {dp.name} · {dp.unit ?? '—'} · SL {qty(dp.quantity)} · giá gốc {vnd(dp.source_price)}

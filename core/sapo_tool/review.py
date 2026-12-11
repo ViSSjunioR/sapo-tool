@@ -269,11 +269,12 @@ def _stock_on(draft: Draft) -> tuple[dict[int, Decimal], set[int]]:
     return used, set(used)
 
 
-_UNUSABLE = {Reason.UNMAPPED, Reason.EXCLUDED}
+_UNUSABLE = {Reason.UNMAPPED, Reason.EXCLUDED, Reason.OUT_OF_STOCK}
 
 
 def _drop_unusable(session, row, draft, order, by, targets) -> tuple[Draft, list[str]]:
-    """Leave out items that can never be created (not mapped / excluded), so the rest
+    """Leave out items that cannot be created (not mapped / excluded / not enough stock
+    at vanlieu165), so the rest
     of the order and the auto-fill can go on (decisions #31). Source-order items are
     kept in `dropped` (shown on the detail screen, can be put back)."""
     bad = [dl for dl in draft.lines if _UNUSABLE & set(dl.issues)]
@@ -394,7 +395,7 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
                 "cần sửa tay trước khi duyệt.").replace(",", ".")  # fmt: skip
     msg = head + tail + ("" if not notes else " (" + "; ".join(notes) + ")")
     if left_out:
-        msg = (f"Đã bỏ {len(left_out)} món chưa ghép/loại trừ khỏi đơn: {', '.join(left_out[:4])}"
+        msg = (f"Đã bỏ {len(left_out)} món chưa ghép/loại trừ/hết hàng khỏi đơn: {', '.join(left_out[:4])}"
                f"{'…' if len(left_out) > 4 else ''}. " + msg)  # fmt: skip
     return draft, msg
 
