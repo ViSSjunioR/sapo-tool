@@ -261,9 +261,58 @@ def _stock_on(draft: Draft) -> tuple[dict[int, Decimal], set[int]]:
     return used, set(used)
 
 
+_UNUSABLE = {Reason.UNMAPPED, Reason.EXCLUDED}
+
+
+def _drop_unusable(session, row, draft, order, by, targets) -> tuple[Draft, list[str]]:
+    """Leave out items that can never be created (not mapped / excluded), so the rest
+    of the order and the auto-fill can go on (decisions #31). Source-order items are
+    kept in `dropped` (shown on the detail screen, can be put back)."""
+    bad = [dl for dl in draft.lines if _UNUSABLE & set(dl.issues)]
+    if not bad:
+        return draft, []
+    names = [dl.source.variant_name or dl.source.product_name for dl in bad]
+    bad_pos = {dl.position for dl in bad}
+    ov = row.overrides or {}
+    if ov.get("manual") is not None:
+        keep = [it for i, it in enumerate(ov["manual"]) if i not in bad_pos]
+        return set_manual(session, row, keep, by, targets), names
+    n = len(order.lines) if order is not None else 0
+    same = ov.get("source_order_id") == row.source_order_id
+    new = dict(ov) if same else {"source_order_id": row.source_order_id}
+    new.pop("payment_method_id", None)
+    new["dropped"] = sorted({*(new.get("dropped") or ()), *(p for p in bad_pos if p < n)})
+    extra = [it for i, it in enumerate(new.get("extra") or ()) if n + i not in bad_pos]
+    if extra:
+        new["extra"] = extra
+    else:
+        new.pop("extra", None)
+    _set_overrides(row, new, by)
+    return reevaluate(session, row, targets), names
+
+
+def set_dropped(session: Session, row: QueueOrderRow, positions: list[int], by: str,
+                targets: Targets) -> Draft:  # fmt: skip
+    """Source-order items left out of the order (positions in the source order)."""
+    _require_editable(row)
+    ov = dict(row.overrides or {})
+    if ov.get("manual") is not None or row.source_order_id is None:
+        raise ReviewError("Chỉ dùng cho đơn có đơn gốc.")
+    if ov.get("source_order_id") != row.source_order_id:
+        ov = {"source_order_id": row.source_order_id}
+    ov.pop("payment_method_id", None)
+    if positions:
+        ov["dropped"] = sorted(set(positions))
+    else:
+        ov.pop("dropped", None)
+    _set_overrides(row, ov, by)
+    return reevaluate(session, row, targets)
+
+
 def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
              rules: list) -> tuple[Draft, str]:  # fmt: skip
-    """The "Tự động điền" button (decisions #31). Items already on the order are kept;
+    """The "Tự động điền" button (decisions #31). Items not mapped / excluded are left
+    out first; the other items already on the order are kept;
     while money is missing, the first rule (top to bottom) that can act fills it, then
     the next rules look at what is still missing. Nothing is approved or created: the
     sale checks the result. Returns (draft, message for the sale)."""
@@ -273,15 +322,8 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
     line = repo.get_statement_line(session, row.statement_key)
     if line is None:
         raise ReviewError("Không tìm thấy dòng sao kê.")
-    draft, _ = draft_for(session, row, targets)
-    bad = [dl for dl in draft.lines if {Reason.UNMAPPED, Reason.EXCLUDED} & set(dl.issues)]
-    if bad:
-        names = ", ".join(dl.source.variant_name or dl.source.product_name for dl in bad[:3])
-        raise ReviewError(
-            f"Có món chưa ghép hoặc thuộc danh sách loại trừ ({names}). "
-            "Sửa hoặc xóa các món đó trước khi tự động điền."
-        )
-
+    draft, order = draft_for(session, row, targets)
+    draft, left_out = _drop_unusable(session, row, draft, order, by, targets)
     applied: list[str] = []
     notes: list[str] = []
     for rule in rules:
@@ -290,12 +332,17 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
             break
         ov = row.overrides or {}
         if rule.type == "source_order":
-            if draft.lines or ov.get("manual") is not None or (line.kind or "transfer") not in rule.kinds:
+            if (draft.lines or row.source_order_id is not None or ov.get("manual") is not None
+                    or (line.kind or "transfer") not in rule.kinds):  # fmt: skip
                 continue
             cand = _free_candidate(session, row)
             if cand is None:
                 continue
             draft = set_source(session, row, cand, by, targets)
+            draft, more = _drop_unusable(
+                session, row, draft, repo.get_source_order(session, cand), by, targets
+            )
+            left_out += more
             applied.append(rule.name)
         elif rule.type == "fill_amount":
             used, keys = _stock_on(draft)
@@ -333,6 +380,9 @@ def autofill(session: Session, row: QueueOrderRow, by: str, targets: Targets,
         tail = (f" Còn lệch {'+' if left < 0 else ''}{-left:,} đ: không có tổ hợp khớp đúng, "
                 "cần sửa tay trước khi duyệt.").replace(",", ".")  # fmt: skip
     msg = head + tail + ("" if not notes else " (" + "; ".join(notes) + ")")
+    if left_out:
+        msg = (f"Đã bỏ {len(left_out)} món chưa ghép/loại trừ khỏi đơn: {', '.join(left_out[:4])}"
+               f"{'…' if len(left_out) > 4 else ''}. " + msg)  # fmt: skip
     return draft, msg
 
 

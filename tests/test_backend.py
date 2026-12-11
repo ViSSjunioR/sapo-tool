@@ -281,12 +281,17 @@ def test_autofill_button_and_extra_items(client):
     assert r.status_code == 200, r.text
     assert "lớn hơn số tiền" in r.json()["autofill_message"]
 
-    qid = _queue_id(client, 30000)  # item not mapped
-    assert client.post(f"/api/queue/{qid}/autofill").status_code == 409
-    client.put(f"/api/queue/{qid}/manual", json={"items": []})
+    qid = _queue_id(client, 30000)  # its only item is not mapped: left out, then filled
     d = client.post(f"/api/queue/{qid}/autofill").json()
     assert d["total"] == 30000 and d["status"] == "ready"
-    assert d["lines"][0]["kind"] == "manual" and d["lines"][0]["rule"]
+    assert [x["position"] for x in d["dropped"]] == [0]
+    assert d["lines"][0]["kind"] == "extra" and d["lines"][0]["rule"]
+    d = client.put(f"/api/queue/{qid}/dropped", json={"positions": []}).json()
+    assert d["dropped"] == [] and d["status"] == "needs_review"
+
+    client.put(f"/api/queue/{qid}/manual", json={"items": []})
+    d = client.post(f"/api/queue/{qid}/autofill").json()
+    assert d["total"] == 30000 and d["lines"][0]["kind"] == "manual"
 
 
 class _Proc:

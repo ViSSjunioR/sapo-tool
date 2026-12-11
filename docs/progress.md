@@ -47,6 +47,9 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
 - [ ] 7. Triển khai trên máy chủ, truy cập cho sale
 
 ## Nhật ký
+- 2026-12-11: Tự động điền không còn từ chối khi đơn có món chưa ghép/loại trừ: bỏ các món
+  đó ra khỏi đơn (hiện ở mục "Không đưa vào đơn") rồi điền phần thiếu. Dòng queue lưu vị trí
+  món theo đơn gốc. 156 test.
 - 2026-12-11: hết phiên Sapo → thông báo lỗi có nút **"Đăng nhập Sapo"** (mở Chrome hồ sơ tool
   trên máy chạy app; trong lúc cửa sổ mở không chạy job Sapo). 156 test.
 - 2026-12-11 (phiên 2): danh sách loại trừ theo tên + đơn vị, sheet master + màn Loại trừ

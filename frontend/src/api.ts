@@ -139,6 +139,8 @@ export type Detail = {
   manual: boolean
   manual_items: ManualItem[] | null
   extra_items: ManualItem[]
+  /** source-order items left out of the order (not mapped / excluded) */
+  dropped: { position: number; name: string; unit: string | null; quantity: string; source_price: number }[]
   autofill_message?: string
   status: QueueStatus
   reasons: Reason[]

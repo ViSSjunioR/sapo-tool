@@ -169,7 +169,8 @@ cao nhất còn vừa số tiền còn lại, các món sau ở cùng nhóm ho�
 tiền; trong một nhóm ưu tiên tồn nhiều hơn; không dồn cả số tiền vào 1 sản phẩm nếu còn cách
 khác. Không ghép đúng được bằng cách đó → cách dự phòng: ít dòng nhất, mỗi sản phẩm 1 cái
 trước, rồi mới cho nhiều cái một sản phẩm. **Không giới hạn số món/số lượng**. Không có tổ hợp khớp đúng → chọn tổng **gần nhất**; đơn vẫn báo
-"Tổng đơn lệch" nên không duyệt/tạo được cho tới khi sale sửa tay. Có món chưa ghép / bị loại
-trừ thì không điền (sửa trước). Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và
+"Tổng đơn lệch" nên không duyệt/tạo được cho tới khi sale sửa tay. Món chưa ghép / bị loại
+trừ được **bỏ ra khỏi đơn** trước khi điền (`overrides.dropped`, vị trí trong đơn gốc; vẫn hiện
+ở màn chi tiết mục "Không đưa vào đơn", bấm "đưa lại vào đơn" được). Tool 1 vẫn không tự thêm món (#1); chỉ thêm khi sale bấm, và
 sale xem lại rồi mới bấm **Tạo đơn** (nút mới ở màn chi tiết: duyệt nếu cần rồi chạy tool 2
 cho đúng dòng đó).

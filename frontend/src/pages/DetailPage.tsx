@@ -471,6 +471,22 @@ export default function DetailPage() {
                   scroll={{ x: 860 }}
                   summary={extraLines.length ? undefined : () => totalRow(5, false)}
                 />
+                {x.dropped.length > 0 && (
+                  <div style={{ padding: '10px 16px', borderTop: '1px solid #E3E6EB', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span className="small"><strong>Không đưa vào đơn</strong> <span className="muted">(chưa ghép hoặc thuộc danh sách
+                      loại trừ, Tự động điền đã bỏ ra)</span></span>
+                    {x.dropped.map((dp) => (
+                      <span key={dp.position} className="small muted">
+                        {dp.name} · {dp.unit ?? '—'} · SL {qty(dp.quantity)} · giá gốc {vnd(dp.source_price)}
+                        {editable && (
+                          <> · <a onClick={() => run(() => api.put(`/api/queue/${x.id}/dropped`, {
+                            positions: x.dropped.map((o) => o.position).filter((p) => p !== dp.position),
+                          }))}>đưa lại vào đơn</a></>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {extraLines.length > 0 && (
                   <Table<DetailLine>
                     rowKey="position" size="middle" columns={extraColumns} dataSource={extraLines}

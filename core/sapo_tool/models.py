@@ -171,6 +171,9 @@ class DraftLine:
     price: int
     line_amount: int
     issues: tuple[Reason, ...] = ()
+    # Position in the source order's lines (then extras after them), or in the typed-in
+    # items; -1 = same as the index in Draft.lines.
+    position: int = -1
 
 
 @dataclass(frozen=True)

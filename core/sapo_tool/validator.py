@@ -41,11 +41,13 @@ def evaluate(
     line_targets: Mapping[int, int] | None = None,
     line_prices: Mapping[int, int] | None = None,
     extra_items: list[Mapping] | None = None,
+    dropped: Collection[int] = (),
 ) -> Draft:
     """line_targets / line_prices: per-order edits by position in order.lines; they win
     over the mapping table and the vanlieu165 retail price (decisions #22, #25).
     extra_items: vanlieu165 items added after the order's own (auto-fill, #31), same
-    shape as typed-in items."""
+    shape as typed-in items. dropped: positions of order.lines left out of the order
+    (auto-fill drops items that cannot be created, #31)."""
     line_targets = line_targets or {}
     line_prices = line_prices or {}
     if link.source_order_id is None or order is None:
@@ -65,6 +67,8 @@ def evaluate(
 
     built: list[tuple] = []  # (position, source line, target or None, issues, price or None)
     for pos, src in enumerate(order.lines):
+        if pos in dropped:
+            continue
         issues: list[Reason] = []
         target_id = line_targets.get(pos, lookup(src.variant_id))
         target = catalog.get(target_id) if target_id is not None else None
@@ -132,7 +136,7 @@ def _judge(line, built, source_order_id, candidate_ids, extra: set) -> Draft:
     short = {key for key, qty in needed.items() if qty > available[key]}
 
     draft_lines = []
-    for _, src, target, issues, override in built:
+    for pos, src, target, issues, override in built:
         if target is not None and target.stock_key in short:
             issues.append(Reason.OUT_OF_STOCK)
         price = target.price if target is not None else 0
@@ -146,6 +150,7 @@ def _judge(line, built, source_order_id, candidate_ids, extra: set) -> Draft:
                 price=price,
                 line_amount=line_amount(src.quantity, price),
                 issues=tuple(issues),
+                position=pos,
             )
         )
 
@@ -194,5 +199,6 @@ def evaluate_entry(
         _int_keys(ov.get("targets")) if same else None,
         _int_keys(ov.get("prices")) if same else None,
         ov.get("extra") if same else None,
+        {int(p) for p in ov.get("dropped") or ()} if same else (),
     )  # fmt: skip
 

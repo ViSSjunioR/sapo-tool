@@ -276,7 +276,7 @@ def save_draft(session: Session, draft: Draft, source_order_code: str | None) ->
     row.error = None
     row.lines = [
         QueueLineRow(
-            position=i,
+            position=dl.position if dl.position >= 0 else i,
             source_variant_id=dl.source.variant_id,
             source_name=dl.source.variant_name or dl.source.product_name,
             unit=dl.source.unit,

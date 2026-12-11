@@ -208,11 +208,28 @@ def test_keeps_typed_items_and_fills_rest(session):
     assert sorted((it["target_id"], it["quantity"]) for it in items[1:]) == [(202, "1"), (203, "1")]
 
 
-def test_refuses_unmapped_or_excluded_items(session):
-    o1 = order(1, "10-12-2026 08:58:00", 30000, (sline(12),))  # item 12 not mapped
-    (row,) = prepare(session, [("10-12-2026 09:00:00", 30000, "A")], [o1])
-    with pytest.raises(ReviewError, match="chưa ghép"):
-        review.autofill(session, row, "s", TARGETS, RULES)
+def test_unmapped_items_are_left_out_then_filled(session):
+    o1 = order(1, "10-12-2026 08:58:00", 56000, (sline(12), sline(11)))  # 12 not mapped
+    (row,) = prepare(session, [("10-12-2026 09:00:00", 56000, "A")], [o1])
+    assert row.reasons == ["unmapped"]
+    _, msg = review.autofill(session, row, "s", TARGETS, RULES)
+    assert "Đã bỏ 1 món" in msg and "SP 12" in msg
+    assert row.overrides["dropped"] == [0] and row.source_order_id == 1
+    # Kept: item 11 (26.000) at its source position; 30.000 filled after it.
+    assert row.lines[0].position == 1 and row.lines[0].target_variant_id == 101
+    assert row.status == "ready" and row.total == 56000
+    assert all(li.position >= 2 for li in row.lines[1:])  # extras after the order's items
+
+    # A price edit still targets the right source item (position 1), not the dropped one.
+    review.set_line(session, row, 1, "s", TARGETS, price=27000)
+    assert row.lines[0].price == 27000
+
+    prepare(session, [("10-12-2026 09:00:00", 56000, "A")], [o1])  # rerun keeps it all
+    session.refresh(row)
+    assert row.overrides["dropped"] == [0] and row.lines[0].position == 1
+
+    review.set_dropped(session, row, [], "s", TARGETS)  # put the item back
+    assert "unmapped" in row.reasons
 
 
 def test_excluded_products_are_not_picked_and_mismatch_stays(session):

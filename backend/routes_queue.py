@@ -286,7 +286,9 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
     }
     manual_items = ov.get("manual")
     extra = (ov.get("extra") or []) if same else []
-    first_extra = len(row.lines) - len(extra)
+    order = repo.get_source_order(s, row.source_order_id) if row.source_order_id else None
+    first_extra = len(order.lines) if order else 0
+    dropped = sorted(int(p) for p in (ov.get("dropped") or ())) if same and order else []
     rule_names = _rule_names()
     lines = []
     for li in row.lines:
@@ -295,7 +297,7 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
         if manual_items is not None:
             kind, idx = "manual", li.position
             item = manual_items[idx] if idx < len(manual_items) else {}
-        elif li.position >= first_extra:
+        elif li.position >= first_extra and li.position - first_extra < len(extra):
             kind, idx = "extra", li.position - first_extra
             item = extra[idx]
         else:
@@ -335,6 +337,12 @@ def detail(s: Session, st: AppState, row: QueueOrderRow) -> dict:
         "manual": ov.get("manual") is not None,
         "manual_items": ov.get("manual"),
         "extra_items": extra,
+        "dropped": [
+            {"position": p, "name": order.lines[p].variant_name or order.lines[p].product_name,
+             "unit": order.lines[p].unit, "quantity": str(order.lines[p].quantity),
+             "source_price": order.lines[p].price}
+            for p in dropped if p < len(order.lines)
+        ],
         "status": row.status, "reasons": _reasons(row.reasons), "note": row.note,
         "total": row.total, "diff": row.total - (line.amount if line else 0),
         "source_order_id": row.source_order_id, "source_order_code": row.source_order_code,
@@ -388,6 +396,10 @@ class ManualItem(BaseModel):
 
 class ExtraIn(BaseModel):
     items: list[ManualItem]
+
+
+class DroppedIn(BaseModel):
+    positions: list[int]
 
 
 class ManualIn(BaseModel):
@@ -455,6 +467,14 @@ def set_extra(queue_id: int, body: ExtraIn, s: Session = Depends(db),
               st: AppState = Depends(state), u: User = Depends(current_user)):  # fmt: skip
     row = _row(s, queue_id)
     review.set_extra(s, row, [i.model_dump() for i in body.items], u.username, st.catalogs.targets())
+    return _done(s, st, row)
+
+
+@router.put("/queue/{queue_id}/dropped")
+def set_dropped(queue_id: int, body: DroppedIn, s: Session = Depends(db),
+                st: AppState = Depends(state), u: User = Depends(current_user)):  # fmt: skip
+    row = _row(s, queue_id)
+    review.set_dropped(s, row, body.positions, u.username, st.catalogs.targets())
     return _done(s, st, row)
 
 
