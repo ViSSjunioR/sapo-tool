@@ -51,8 +51,8 @@ App chạy được cho sale: `npm start` / `restart.bat` / `stop.bat` (README).
 ## Nhật ký
 - 2026-12-11: nhiều máy cùng chạy (#33): bảng ánh xạ dùng chung qua tab "Bảng ánh xạ" sheet
   master (đã đẩy 1.518 dòng lên), tool 2 giữ chỗ cột G + tìm đơn trên Sapo trước khi tạo,
-  `update.bat`. Màn chi tiết: "+ Thêm sản phẩm" cho đơn theo đơn gốc. Còn thiếu: kho git
-  chung (chưa có remote) để các máy cập nhật code.
+  `update.bat`. Màn chi tiết: "+ Thêm sản phẩm" cho đơn theo đơn gốc. Kho code chung:
+  github.com/ViSSjunioR/sapo-tool (private, 12-12-2026).
 - 2026-12-11: ghép 1 món bachoavanlieu với nhiều món vanlieu165 (#32): checkbox ở màn Bảng
   ánh xạ, tool chọn món đủ tồn/nhiều tồn nhất; xuất/nhập ánh xạ giữ nhóm.
 - 2026-12-11: Claude duyệt hết món chưa ghép của 1.719 đơn gốc đã lưu (17 lô): bảng ánh xạ
