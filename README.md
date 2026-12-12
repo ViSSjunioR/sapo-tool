@@ -46,7 +46,8 @@ Lệnh khác (Python chạy qua `.venv`, không cần kích hoạt):
 | `npm test` | chạy test |
 
 ## Nhiều máy cùng chạy (decisions #33)
-Mỗi sale chạy tool trên máy mình; bảng ánh xạ và chống tạo trùng đơn đi qua Google Sheet.
+Mỗi sale chạy tool trên máy mình; bảng ánh xạ (file sheet riêng, `sheets.mappings_id`) và
+chống tạo trùng đơn đi qua Google Sheet.
 Cài cho máy sale bằng Claude Code: gửi `docs/cai-may-sale.md`.
 Máy mới: cài như mục đầu, rồi chép từ máy quản lý sang (không gửi qua chat/email công khai):
 `.env`, file JSON service account, `config/settings.yaml` (phải có `claim_column: G`).

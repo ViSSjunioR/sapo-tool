@@ -1,5 +1,5 @@
-"""Mapping table shared between machines through a tab of the master Google Sheet
-(decisions #33): each sale runs the tool on their own machine, with their own SQLite;
+"""Mapping table shared between machines through its own Google Sheet file
+(decisions #33, `sheets.mappings_id`): each sale runs the tool on their own machine, with their own SQLite;
 the sheet is where their mappings meet.
 
 One row per bachoavanlieu item. Merging a row, the sheet and the local copy:
@@ -287,8 +287,12 @@ class GspreadMappingSheet:
 
 
 def open_sheet(settings, service_account_file) -> GspreadMappingSheet:
+    from .sheets import SheetError
+
+    if not settings.sheets.mappings_id.strip():
+        raise SheetError("chưa cấu hình file Google Sheet bảng ánh xạ (sheets.mappings_id)")
     return GspreadMappingSheet(
-        settings.sheets.exclusions_id, settings.sheets.mappings_tab, service_account_file
+        settings.sheets.mappings_id.strip(), settings.sheets.mappings_tab, service_account_file
     )
 
 

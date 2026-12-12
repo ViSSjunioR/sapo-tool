@@ -170,7 +170,7 @@ export default function MappingPage() {
           </Button>
         </div>
         <div className="muted">
-          Bảng ánh xạ dùng chung giữa các máy (tab "Bảng ánh xạ" trên sheet master):{' '}
+          Bảng ánh xạ dùng chung giữa các máy (file Google Sheet bảng ánh xạ):{' '}
           {d?.sync ? `đồng bộ lần cuối ${vnDateTime(d.sync.at)}` : 'chưa đồng bộ lần nào'}
           {' · '}
           <Button size="small" loading={syncSheet.isPending} onClick={() => syncSheet.mutate()}>Đồng bộ với sheet</Button>

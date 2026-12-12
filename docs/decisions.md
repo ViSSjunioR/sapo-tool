@@ -193,7 +193,8 @@ không món nào đủ thì lấy món nhiều tồn nhất và báo hết hàng
 ## 33. Mỗi sale tự chạy tool trên máy mình (bổ sung #7, #8, #22)
 Chọn ngày 11-12-2026 thay cho một máy chủ chung (máy cửa hàng không bật cả ngày, chưa thuê
 VPS). Mỗi máy một SQLite riêng; dùng chung qua Google Sheet:
-- **Bảng ánh xạ**: tab "Bảng ánh xạ" của sheet master (cùng file loại trừ), một dòng một
+- **Bảng ánh xạ**: file Google Sheet riêng (`sheets.mappings_id`, tab "Bảng ánh xạ"; không
+  để chung file loại trừ), một dòng một
   món bachoavanlieu (mã, tên, mã vanlieu165 – nhiều mã cách dấu phẩy theo #32, trạng thái,
   người ghép, lúc UTC). Ghép/bỏ ghép trên màn hình ghi lên sheet ngay (bỏ ghép: ghi sheet
   trước, lỗi thì không bỏ); tool 1 và nút "Đồng bộ với sheet" gộp hai chiều: quyết định của

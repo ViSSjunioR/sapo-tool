@@ -80,7 +80,8 @@ class Sheets(BaseModel):
     # Tab with one row per excluded vanlieu165 product (decisions #30); created by the
     # tool on the first add. Other tabs of that file are left alone.
     exclusions_tab: str = "Danh sách loại trừ"
-    # Tab of the same file holding the mapping table shared by every machine (#33).
+    # Mapping table shared by every machine (#33): its own file; empty = not set up.
+    mappings_id: str = ""
     mappings_tab: str = "Bảng ánh xạ"
     statement: StatementSheet
 
